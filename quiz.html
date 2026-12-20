@@ -349,6 +349,7 @@ body{-webkit-touch-callout:none;}
 /* ============ Session continuity ============ */
 const sessionId = sessionStorage.getItem("examSessionId") || Math.random().toString(36).substring(2,8).toUpperCase();
 document.getElementById("sessionId").textContent = sessionId;
+try{ sessionStorage.setItem("examSessionId", sessionId); }catch(e){}   // survives a reload
 let violationHistory = [];
 try{ violationHistory = JSON.parse(sessionStorage.getItem("examViolations") || "[]"); }catch(e){}
 let violationCount = violationHistory.length;
@@ -526,11 +527,15 @@ const alertPopup=document.getElementById("alertPopup");
 const alertTitle=document.getElementById("alertTitle");
 const alertMsg=document.getElementById("alertMsg");
 const lockOverlay=document.getElementById("lockOverlay");
+// show violations carried over from the main page right away
+meterCount.textContent=`${violationCount}/${VIOLATION_LIMIT}`;
+meterFill.style.width=Math.min(100,(violationCount/VIOLATION_LIMIT)*100)+"%";
 
 function triggerViolation(msg, title="⚠️ Violation detected", body){
   if(isLocked) return;
   violationCount++;
   violationHistory.push({time:new Date().toLocaleTimeString(), msg});
+  try{ sessionStorage.setItem("examViolations", JSON.stringify(violationHistory)); }catch(e){}
   meterCount.textContent=`${violationCount}/${VIOLATION_LIMIT}`;
   meterFill.style.width=Math.min(100,(violationCount/VIOLATION_LIMIT)*100)+"%";
   log("VIOLATION: " + msg, "warn");
