@@ -479,6 +479,11 @@ let examInterval=null;
 let sessionId = Math.random().toString(36).substring(2,8).toUpperCase();
 
 sessionIdEl.textContent = sessionId;
+// share this session with quiz.html (same ID, and violations carry over)
+try{
+  sessionStorage.setItem("examSessionId", sessionId);
+  sessionStorage.setItem("examViolations", "[]");
+}catch(e){}
 
 /* ---------- Clock ---------- */
 function tickClock(){
@@ -718,6 +723,7 @@ function triggerViolation(msg){
   if(isLocked) return;
   violationCount++;
   violationHistory.push({time:new Date().toLocaleTimeString(), msg});
+  try{ sessionStorage.setItem("examViolations", JSON.stringify(violationHistory)); }catch(e){}
   document.getElementById("violations").textContent=`VIOLATIONS: ${violationCount}`;
   document.getElementById("violations").className = violationCount>0 ? "badge bad" : "badge";
   examBarViolations.textContent=`${violationCount} / ${VIOLATION_LIMIT}`;
