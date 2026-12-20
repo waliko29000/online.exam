@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Examination — Quiz</title>
+<script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --ink:#f4f8fd;
+  --panel:#ffffff;
+  --panel-2:#eef4fc;
+  --border:#d7e3f4;
+  --text:#0f2547;
+  --muted:#5c7196;
+  --verify:#1976d2;
+  --verify-dim:rgba(25,118,210,.08);
+  --warn:#d3313f;
+  --warn-dim:rgba(211,49,63,.08);
+  --info:#1976d2;
+  --amber:#c97a12;
+  --radius:14px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(1100px 600px at 15% -10%, #e4eefb 0%, transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, #eaf2fc 0%, transparent 55%),
+    var(--ink);
+  color:var(--text);
+  font-family:'Inter',sans-serif;
+  min-height:100vh;
+  padding:22px 16px 60px;
+}
+.mono{font-family:'JetBrains Mono',monospace;}
+
+/* ===== Topbar ===== */
+.topbar{
+  max-width:1180px;margin:0 auto 18px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 16px;background:var(--panel);border:1px solid var(--border);
+  border-radius:10px;font-size:12px;color:var(--muted);
+}
+.topbar .brand{display:flex;align-items:center;gap:8px;color:var(--text);font-weight:600;letter-spacing:.02em;}
+.topbar .dot{width:7px;height:7px;border-radius:50%;background:var(--verify);box-shadow:0 0 8px var(--verify);animation:pulse-dot 1.8s infinite;}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.35}}
+.topbar .meta{display:flex;gap:18px;flex-wrap:wrap;}
+.topbar .meta span b{color:var(--text);font-weight:500;}
+
+.layout{
+  max-width:1180px;margin:auto;display:grid;grid-template-columns:1fr 320px;gap:18px;align-items:start;
+}
+
+/* ===== Quiz panel ===== */
+.panel{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  padding:22px;margin-bottom:16px;
+}
+.quiz-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;}
+.quiz-head h2{margin:0;font-size:18px;}
+.quiz-timer{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:20px;background:var(--panel-2);padding:6px 14px;border-radius:8px;border:1px solid var(--border);}
+.quiz-timer.low{color:var(--warn);border-color:rgba(211,49,63,.4);}
+
+.progress-track{height:7px;background:var(--panel-2);border-radius:5px;overflow:hidden;margin-bottom:20px;border:1px solid var(--border);}
+.progress-fill{height:100%;background:var(--verify);width:10%;transition:width .3s;}
+
+.q-eyebrow{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.q-text{font-size:17px;font-weight:600;margin:0 0 20px;line-height:1.5;}
+
+.options{display:flex;flex-direction:column;gap:10px;margin-bottom:22px;}
+.option{
+  display:flex;align-items:center;gap:12px;padding:13px 16px;border:1px solid var(--border);
+  border-radius:10px;cursor:pointer;background:var(--panel-2);transition:border-color .15s, background .15s;
+  font-size:14px;
+}
+.option:hover{border-color:var(--verify);}
+.option.selected{border-color:var(--verify);background:var(--verify-dim);font-weight:600;}
+.option .dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;position:relative;}
+.option.selected .dot{border-color:var(--verify);}
+.option.selected .dot::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--verify);}
+
+.nav-row{display:flex;justify-content:space-between;gap:10px;}
+button{
+  padding:12px 20px;border:none;border-radius:10px;background:var(--verify);color:#fff;
+  font-size:14px;cursor:pointer;font-weight:600;font-family:'Inter',sans-serif;
+}
+button:disabled{background:#c7d4e6;color:#8ba0be;cursor:not-allowed;}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted);}
+
+/* Question dots */
+.q-dots{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px;}
+.q-dot{
+  width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:600;background:var(--panel-2);border:1px solid var(--border);color:var(--muted);cursor:pointer;
+}
+.q-dot.answered{background:var(--verify-dim);border-color:var(--verify);color:var(--verify);}
+.q-dot.current{background:var(--verify);color:#fff;border-color:var(--verify);}
+.q-dot.locked{opacity:.4;cursor:not-allowed;}
+
+/* Results */
+.result-score{text-align:center;padding:20px 0;}
+.result-score .big{font-size:52px;font-weight:700;font-family:'Space Grotesk',sans-serif;color:var(--verify);}
+.result-score .label{color:var(--muted);font-size:13px;}
+.result-list{margin-top:18px;display:flex;flex-direction:column;gap:8px;}
+.result-item{display:flex;justify-content:space-between;padding:10px 14px;border-radius:8px;font-size:13px;background:var(--panel-2);border:1px solid var(--border);}
+.result-item.correct{color:var(--verify);}
+.result-item.wrong{color:var(--warn);}
+
+/* ===== Sidebar (camera + monitoring) ===== */
+.aside{position:sticky;top:16px;display:flex;flex-direction:column;gap:14px;}
+.cam-panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;}
+.cam-panel h4{margin:0 0 12px;font-size:12.5px;display:flex;align-items:center;gap:6px;}
+
+.scan-wrap{
+  position:relative;width:100%;height:auto;aspect-ratio:4/3;border-radius:12px;padding:4px;background:var(--border);transition:background .25s;
+}
+.scan-wrap.verified{background:var(--verify);}
+.scan-wrap.violated{background:var(--warn);}
+.video-inner{position:relative;width:100%;height:100%;background:#000;border-radius:9px;overflow:hidden;}
+video{width:100%;height:100%;object-fit:cover;display:block;transform:scaleX(-1);}
+canvas{position:absolute;top:0;left:0;pointer-events:none;transform:scaleX(-1);}
+.cam-cta{
+  position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;background:var(--panel-2);border-radius:9px;cursor:pointer;border:1px dashed var(--border);font-size:11.5px;color:var(--muted);text-align:center;padding:10px;
+}
+.verify-badge{
+  position:absolute;bottom:8px;left:8px;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.6);
+  backdrop-filter:blur(4px);padding:4px 9px;border-radius:20px;font-size:10.5px;font-weight:600;color:#fff;
+}
+.verify-badge .led{width:6px;height:6px;border-radius:50%;background:var(--muted);}
+.verify-badge.ok .led{background:var(--verify);}
+.verify-badge.bad .led{background:var(--warn);}
+
+.status-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}
+.badge{
+  display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;font-size:10.5px;font-weight:600;
+  background:var(--panel-2);border:1px solid var(--border);color:var(--muted);
+}
+.badge .led{width:5px;height:5px;border-radius:50%;background:var(--muted);}
+.badge.on{color:var(--verify);border-color:rgba(25,118,210,.35);}
+.badge.on .led{background:var(--verify);}
+.badge.bad{color:var(--warn);border-color:rgba(211,49,63,.35);}
+.badge.bad .led{background:var(--warn);}
+
+.meter-row{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:11px;color:var(--muted);}
+.meter-track{flex:1;height:6px;background:var(--panel-2);border-radius:4px;overflow:hidden;border:1px solid var(--border);}
+.meter-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--amber),var(--warn));transition:width .3s;}
+
+.log-panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:14px;}
+.log-panel h4{margin:0 0 10px;font-size:12.5px;}
+.log{height:220px;overflow-y:auto;background:#0f2547;border-radius:9px;padding:10px;font-size:11px;}
+.log p{margin:0 0 6px;padding-bottom:6px;border-bottom:1px solid #1e3a63;color:#c3d3ec;}
+.log p.warn{color:#ffb0b6;font-weight:600;background:rgba(211,49,63,.25);padding:5px 7px;border-radius:6px;border-bottom:none;}
+.log p.info{color:#ffd08a;}
+.log p.ok{color:#8ad6ff;}
+
+/* Quiz lock overlay (requires camera + face before answering) */
+.quiz-stage-wrap{position:relative;}
+.quiz-lock-overlay{
+  position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;text-align:center;background:rgba(244,248,253,.92);backdrop-filter:blur(3px);
+  border-radius:var(--radius);border:1px solid var(--border);padding:20px;
+}
+.quiz-lock-overlay .icon{font-size:30px;}
+.quiz-lock-overlay h3{margin:0;font-size:16px;color:var(--text);}
+.quiz-lock-overlay p{margin:0;font-size:13px;color:var(--muted);max-width:320px;line-height:1.5;}
+.quiz-locked #quizPanel{filter:blur(2px);pointer-events:none;user-select:none;}
+
+#alertPopup, #lockOverlay{
+  display:none;position:fixed;inset:0;background:rgba(15,37,71,.55);backdrop-filter:blur(3px);
+  z-index:1000;align-items:center;justify-content:center;padding:20px;
+}
+.popup-box{
+  background:var(--panel);padding:30px;border-radius:16px;text-align:center;max-width:400px;
+  border:1px solid var(--border);border-top:4px solid var(--warn);box-shadow:0 20px 60px rgba(15,37,71,.25);
+}
+.popup-box h2{margin:0 0 8px;font-size:18px;}
+.popup-box p{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 18px;}
+.popup-box button{width:100%;}
+
+@media(max-width:860px){
+  .layout{grid-template-columns:1fr;}
+  .aside{position:static;}
+}
+
+/* ===== Mobile friendly ===== */
+html{-webkit-text-size-adjust:100%;}
+body{
+  min-height:100vh;min-height:100dvh;
+  padding-left:max(16px,env(safe-area-inset-left));
+  padding-right:max(16px,env(safe-area-inset-right));
+  padding-top:max(22px,env(safe-area-inset-top));
+  padding-bottom:max(60px,env(safe-area-inset-bottom));
+  overflow-x:hidden;
+}
+button,.option,.q-dot,.agreement label,.cam-cta{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+canvas{width:100%;height:100%;}                 /* overlay scales with the video */
+.popup-box{width:100%;max-height:calc(100dvh - 40px);overflow-y:auto;}
+.topbar .meta{row-gap:4px;}
+
+@media(max-width:860px){
+  .aside{display:contents;}                 /* lets camera / quiz / log be ordered separately */
+  .cam-panel{order:-1;}                     /* camera on top so you can position yourself */
+  #quizStage{order:1;}
+  .log-panel{order:2;}
+  .scan-wrap{max-width:300px;margin:0 auto;}
+  .log{height:150px;}
+}
+@media(max-width:560px){
+  body{padding-top:max(14px,env(safe-area-inset-top));}
+  .topbar{flex-direction:column;align-items:flex-start;gap:8px;}
+  .panel{padding:16px;}
+  .quiz-head h2{font-size:16px;}
+  .quiz-timer{font-size:18px;padding:5px 12px;}
+  .q-text{font-size:16px;margin-bottom:16px;}
+  .option{padding:14px;min-height:50px;font-size:15px;}
+  .option .dot{width:20px;height:20px;}
+  .nav-row button{flex:1;min-height:48px;}
+  .q-dots{gap:8px;}
+  .q-dot{width:38px;height:38px;font-size:13px;}
+  .quiz-lock-overlay{padding:14px;}
+  .popup-box{padding:24px 18px;}
+}
+</style>
+</head>
+
+<body>
+
+<div id="alertPopup">
+  <div class="popup-box">
+    <h2 id="alertTitle">⚠️ Are you still there?</h2>
+    <p id="alertMsg">No activity was detected. This has been logged as a violation.</p>
+    <button onclick="closeAlert()">I'm here — resume quiz</button>
+  </div>
+</div>
+
+<div id="lockOverlay">
+  <div class="popup-box">
+    <h2>🔒 Quiz Locked</h2>
+    <p>Violation limit exceeded. Your current answers have been submitted automatically and this session is flagged for review.</p>
+    <button onclick="downloadReport()" style="margin-bottom:10px;">Download Report</button>
+  </div>
+</div>
+
+<div class="topbar">
+  <div class="brand"><span class="dot"></span> SECURE EXAM SYSTEM</div>
+  <div class="meta mono">
+    <span>SESSION <b id="sessionId">—</b></span>
+    <span>TIME <b id="clock">—</b></span>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- ===== Quiz main ===== -->
+  <div id="quizStage" class="quiz-stage-wrap quiz-locked">
+
+    <div class="quiz-lock-overlay" id="quizLockOverlay">
+      <span class="icon">🎥</span>
+      <h3 id="lockTitle">Camera required</h3>
+      <p id="lockMsg">Turning on your camera and verifying your face automatically… if nothing happens, allow the camera permission prompt.</p>
+    </div>
+
+    <div class="panel" id="quizPanel">
+      <div class="quiz-head">
+        <h2>10-Mark Quiz</h2>
+        <div class="quiz-timer mono" id="quizTimer">10:00</div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+      <div class="q-eyebrow" id="qEyebrow">Question 1 of 10 · 1 mark</div>
+      <p class="q-text" id="qText">Loading question…</p>
+      <div class="options" id="optionsBox"></div>
+
+      <div class="nav-row">
+        <button class="btn-ghost" id="prevBtn" onclick="goPrev()">← Previous</button>
+        <button id="nextBtn" onclick="goNext()">Next →</button>
+      </div>
+
+      <div class="q-dots" id="qDots"></div>
+    </div>
+
+    <div class="panel" id="resultPanel" style="display:none;">
+      <div class="result-score">
+        <div class="big" id="scoreBig">0/10</div>
+        <div class="label">Final Score</div>
+      </div>
+      <div class="result-list" id="resultList"></div>
+      <div class="nav-row" style="margin-top:18px;">
+        <button class="btn-ghost" onclick="downloadReport()">Download Report</button>
+        <button onclick="location.reload()">Restart with New Set</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Sidebar: camera + monitoring ===== -->
+  <div class="aside">
+    <div class="cam-panel">
+      <h4>📷 Live Monitoring</h4>
+      <div class="scan-wrap" id="scanWrap">
+        <div class="video-inner">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div id="camPlaceholder" class="cam-cta" onclick="requestCamera()">
+            <span style="font-size:20px;">📸</span>
+            <span>Click to enable camera</span>
+          </div>
+          <div class="verify-badge" id="verifyBadge" style="display:none;">
+            <span class="led"></span><span id="verifyBadgeText">Scanning…</span>
+          </div>
+        </div>
+      </div>
+      <div class="status-grid">
+        <span id="faceStatus" class="badge"><span class="led"></span>FACE: —</span>
+        <span id="multiFaceStatus" class="badge"><span class="led"></span>OCCUPANTS: 0</span>
+        <span id="micStatus" class="badge"><span class="led"></span>MIC: OFF</span>
+        <span id="activityStatus" class="badge on"><span class="led"></span>ACTIVE</span>
+        <span id="fsStatus" class="badge"><span class="led"></span>FS: OFF</span>
+      </div>
+      <div class="meter-row">
+        <span>Violations</span>
+        <div class="meter-track"><div class="meter-fill" id="meterFill"></div></div>
+        <b id="meterCount" class="mono">0/5</b>
+      </div>
+    </div>
+
+    <div class="log-panel">
+      <h4>Activity Log</h4>
+      <div class="log mono" id="logBox"><p class="ok">&gt; Monitoring initialized.</p></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ Session continuity ============ */
+const sessionId = sessionStorage.getItem("examSessionId") || Math.random().toString(36).substring(2,8).toUpperCase();
+document.getElementById("sessionId").textContent = sessionId;
+let violationHistory = [];
+try{ violationHistory = JSON.parse(sessionStorage.getItem("examViolations") || "[]"); }catch(e){}
+let violationCount = violationHistory.length;
+
+function tickClock(){ document.getElementById("clock").textContent = new Date().toLocaleTimeString(); }
+tickClock(); setInterval(tickClock, 1000);
+
+/* ============ Question bank (random 10 of pool each load) ============ */
+const BANK = [
+  {q:"What does CPU stand for?", o:["Central Processing Unit","Computer Personal Unit","Central Program Utility","Core Processing Unifier"], a:0},
+  {q:"Which HTML tag is used to link a CSS file?", o:["<style>","<script>","<link>","<css>"], a:2},
+  {q:"In MySQL, which statement is used to remove a table entirely?", o:["DELETE TABLE","DROP TABLE","REMOVE TABLE","TRUNCATE ONLY"], a:1},
+  {q:"What is the capital of Kenya?", o:["Mombasa","Kisumu","Nairobi","Nakuru"], a:2},
+  {q:"Which data type stores true/false values in most languages?", o:["Boolean","Integer","String","Float"], a:0},
+  {q:"What does 'PHP' originally stand for?", o:["Personal Home Page","PHP: Hypertext Preprocessor","Private Hosting Protocol","Page Hosting Platform"], a:1},
+  {q:"Which symbol is used for comments in a single line of JavaScript?", o:["#", "//", "<!-- -->", "**"], a:1},
+  {q:"What is 15% of 200?", o:["20","25","30","35"], a:2},
+  {q:"Which HTTP method is typically used to submit form data that changes server state?", o:["GET","POST","LINK","HEAD"], a:1},
+  {q:"What does 'SQL' stand for?", o:["Structured Query Language","Simple Question Logic","Sequential Query List","System Query Line"], a:0},
+  {q:"Which continent is Kenya located in?", o:["Asia","Africa","South America","Europe"], a:1},
+  {q:"In CSS, which property controls text size?", o:["font-weight","text-size","font-size","text-style"], a:2},
+  {q:"Which of these is a NoSQL database?", o:["MySQL","PostgreSQL","MongoDB","SQLite"], a:2},
+  {q:"What does 'API' stand for?", o:["Application Programming Interface","Applied Program Instruction","Automated Process Integration","Application Process Index"], a:0},
+  {q:"Which array method adds an item to the end of a JavaScript array?", o:["push()","pop()","shift()","unshift()"], a:0},
+  {q:"What is the standard port number for HTTPS?", o:["21","80","443","3306"], a:2},
+  {q:"Which currency is used in Kenya?", o:["Kenyan Shilling","Kenyan Franc","Kenyan Rand","Kenyan Dollar"], a:0},
+  {q:"Which loop guarantees at least one execution in most languages?", o:["for","while","do...while","foreach"], a:2},
+];
+
+function shuffle(arr){
+  const a=[...arr];
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+const TOTAL_QUESTIONS = 10;
+const rawQuestions = shuffle(BANK).slice(0, TOTAL_QUESTIONS);
+const questions = rawQuestions.map(item=>{
+  const optionPairs = item.o.map((text,i)=>({text, isCorrect:i===item.a}));
+  const shuffled = shuffle(optionPairs);
+  return {
+    q: item.q,
+    options: shuffled.map(p=>p.text),
+    correctIndex: shuffled.findIndex(p=>p.isCorrect)
+  };
+});
+const answers = new Array(TOTAL_QUESTIONS).fill(null);
+let current = 0;
+let maxReached = 0; // furthest question index the candidate has legitimately reached
+
+/* ============ Render quiz ============ */
+const qEyebrow=document.getElementById("qEyebrow");
+const qText=document.getElementById("qText");
+const optionsBox=document.getElementById("optionsBox");
+const progressFill=document.getElementById("progressFill");
+const qDots=document.getElementById("qDots");
+const prevBtn=document.getElementById("prevBtn");
+const nextBtn=document.getElementById("nextBtn");
+const quizTimerEl=document.getElementById("quizTimer");
+
+function renderDots(){
+  qDots.innerHTML="";
+  questions.forEach((_,i)=>{
+    const d=document.createElement("div");
+    const reachable = i<=maxReached;
+    d.className="q-dot" + (answers[i]!==null ? " answered":"") + (i===current ? " current":"") + (reachable ? "" : " locked");
+    d.textContent=i+1;
+    if(reachable){
+      d.onclick=()=>{ current=i; renderQuestion(); };
+    } else {
+      d.title="Answer the current question to unlock this one";
+    }
+    qDots.appendChild(d);
+  });
+}
+
+function renderQuestion(){
+  const item=questions[current];
+  qEyebrow.textContent=`Question ${current+1} of ${TOTAL_QUESTIONS} · 1 mark`;
+  qText.textContent=item.q;
+  progressFill.style.width = ((current+1)/TOTAL_QUESTIONS*100)+"%";
+  optionsBox.innerHTML="";
+  item.options.forEach((opt,i)=>{
+    const div=document.createElement("div");
+    div.className="option" + (answers[current]===i ? " selected":"");
+    const dotSpan=document.createElement("span");
+    dotSpan.className="dot";
+    const textSpan=document.createElement("span");
+    textSpan.textContent=opt;
+    div.appendChild(dotSpan);
+    div.appendChild(textSpan);
+    div.onclick=()=>{ answers[current]=i; renderQuestion(); renderDots(); };
+    optionsBox.appendChild(div);
+  });
+  prevBtn.disabled = current===0;
+  const answered = answers[current]!==null;
+  nextBtn.disabled = !answered;
+  nextBtn.textContent = !answered
+    ? "Answer to continue"
+    : (current===TOTAL_QUESTIONS-1 ? "Submit Quiz" : "Next →");
+  renderDots();
+}
+function goPrev(){ if(current>0){ current--; renderQuestion(); } }
+function goNext(){
+  if(answers[current]===null) return; // must answer before advancing — no skipping ahead
+  if(current<TOTAL_QUESTIONS-1){
+    current++;
+    maxReached=Math.max(maxReached, current);
+    renderQuestion();
+  } else {
+    submitQuiz();
+  }
+}
+renderQuestion();
+
+/* ============ Timer ============ */
+let quizSeconds = 10*60;
+let quizInterval=null;
+function formatTime(s){ const m=Math.floor(s/60).toString().padStart(2,"0"); const sec=(s%60).toString().padStart(2,"0"); return `${m}:${sec}`; }
+function startQuizTimer(){
+  if(quizInterval) return; // already running
+  quizInterval=setInterval(()=>{
+    quizSeconds--;
+    quizTimerEl.textContent=formatTime(quizSeconds);
+    if(quizSeconds<=60) quizTimerEl.classList.add("low");
+    if(quizSeconds<=0){ clearInterval(quizInterval); quizInterval=null; log("Time expired — auto-submitting.", "info"); submitQuiz(); }
+  },1000);
+}
+function pauseQuizTimer(){
+  if(quizInterval){ clearInterval(quizInterval); quizInterval=null; }
+}
+quizTimerEl.textContent=formatTime(quizSeconds);
+// Timer now starts once the camera verifies the candidate — see unlockQuiz()
+
+/* ============ Submit / results ============ */
+let isLocked=false;
+function submitQuiz(){
+  if(document.getElementById("resultPanel").style.display==="block") return;
+  clearInterval(quizInterval);
+  let score=0;
+  const resultList=document.getElementById("resultList");
+  resultList.innerHTML="";
+  questions.forEach((item,i)=>{
+    const correct = answers[i]===item.correctIndex;
+    if(correct) score++;
+    const row=document.createElement("div");
+    row.className="result-item " + (correct ? "correct":"wrong");
+    row.innerHTML=`<span>Q${i+1}. ${item.q}</span><span>${correct ? "✔ Correct" : "✘ " + (answers[i]===null ? "Skipped" : "Incorrect")}</span>`;
+    resultList.appendChild(row);
+  });
+  document.getElementById("scoreBig").textContent=`${score}/${TOTAL_QUESTIONS}`;
+  document.getElementById("quizPanel").style.display="none";
+  document.getElementById("resultPanel").style.display="block";
+  log(`Quiz submitted. Score: ${score}/${TOTAL_QUESTIONS}`, "ok");
+}
+
+/* ============ Logging ============ */
+const logBox=document.getElementById("logBox");
+function log(msg, type="sys"){
+  const p=document.createElement("p");
+  p.className=type;
+  p.textContent=`[${new Date().toLocaleTimeString()}] ${msg}`;
+  logBox.appendChild(p);
+  logBox.scrollTop=logBox.scrollHeight;
+}
+
+/* ============ Violations ============ */
+const VIOLATION_LIMIT=5;
+const meterFill=document.getElementById("meterFill");
+const meterCount=document.getElementById("meterCount");
+const alertPopup=document.getElementById("alertPopup");
+const alertTitle=document.getElementById("alertTitle");
+const alertMsg=document.getElementById("alertMsg");
+const lockOverlay=document.getElementById("lockOverlay");
+
+function triggerViolation(msg, title="⚠️ Violation detected"){
+  if(isLocked) return;
+  violationCount++;
+  violationHistory.push({time:new Date().toLocaleTimeString(), msg});
+  meterCount.textContent=`${violationCount}/${VIOLATION_LIMIT}`;
+  meterFill.style.width=Math.min(100,(violationCount/VIOLATION_LIMIT)*100)+"%";
+  log("VIOLATION: " + msg, "warn");
+  alertTitle.textContent=title;
+  alertMsg.textContent=msg + " — this has been logged.";
+  alertPopup.style.display="flex";
+  if(violationCount>=VIOLATION_LIMIT) lockQuiz();
+}
+function closeAlert(){ alertPopup.style.display="none"; }
+function lockQuiz(){
+  isLocked=true;
+  submitQuiz();
+  lockOverlay.style.display="flex";
+  log("QUIZ LOCKED: violation limit exceeded.", "warn");
+}
+
+function downloadReport(){
+  const lines=[
+    `Secure Exam — Quiz Report`,
+    `Session ID: ${sessionId}`,
+    `Generated: ${new Date().toString()}`,
+    `Total Violations: ${violationCount}`,
+    ``,`--- Violation Log ---`,
+    ...(violationHistory.length ? violationHistory.map(v=>`[${v.time}] ${v.msg}`) : ["No violations recorded."])
+  ];
+  const blob=new Blob([lines.join("\n")], {type:"text/plain"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`quiz-report-${sessionId}.txt`;
+  a.click();
+}
+
+/* ============ Inactivity detection ============ */
+const activityStatus=document.getElementById("activityStatus");
+const IDLE_LIMIT_MS = 20000; // 20s of no mouse/keyboard/scroll activity
+let lastActivity = Date.now();
+["mousemove","keydown","click","scroll","touchstart"].forEach(evt=>{
+  document.addEventListener(evt, ()=>{ lastActivity=Date.now(); });
+});
+setInterval(()=>{
+  // Waiting time (detector loading, quiz locked, quiz not started yet) doesn't count as being idle
+  if(!hasUnlockedOnce || quizStage.classList.contains("quiz-locked")){
+    lastActivity=Date.now();
+    activityStatus.textContent="ACTIVE"; activityStatus.className="badge on";
+    return;
+  }
+  const idleFor = Date.now()-lastActivity;
+  if(idleFor > IDLE_LIMIT_MS){
+    activityStatus.textContent="IDLE"; activityStatus.className="badge bad";
+    triggerViolation("No activity detected for 20+ seconds", "⚠️ Are you still there?");
+    lastActivity=Date.now(); // reset so it doesn't spam every tick
+  } else {
+    activityStatus.textContent="ACTIVE"; activityStatus.className="badge on";
+  }
+}, 3000);
+
+/* ============ Tab switch ============ */
+document.addEventListener("visibilitychange", ()=>{
+  if(document.hidden && !isLocked){
+    triggerViolation("Window/tab switch detected", "🛑 Tab switch detected");
+  }
+});
+window.addEventListener("blur", ()=>{
+  if(!isLocked && !document.hidden){
+    triggerViolation("Window lost focus", "🛑 Focus lost");
+  }
+});
+
+/* ============ Fullscreen tracking (informational, non-blocking) ============ */
+document.addEventListener("fullscreenchange", ()=>{
+  const isFs=!!document.fullscreenElement;
+  const fsStatus=document.getElementById("fsStatus");
+  fsStatus.textContent = isFs ? "FS: ON" : "FS: OFF";
+  fsStatus.className = isFs ? "badge on" : "badge bad";
+});
+
+/* ============ Camera + face monitoring ============ */
+const video=document.getElementById("video");
+const overlay=document.getElementById("overlay");
+const camPlaceholder=document.getElementById("camPlaceholder");
+const verifyBadge=document.getElementById("verifyBadge");
+const verifyBadgeText=document.getElementById("verifyBadgeText");
+const scanWrap=document.getElementById("scanWrap");
+const faceStatus=document.getElementById("faceStatus");
+const multiFaceStatus=document.getElementById("multiFaceStatus");
+const micStatus=document.getElementById("micStatus");
+let modelsLoaded=false;
+let multiFaceWarned=false;
+let faceMissingSince=null;
+let faceViolationFired=false;
+let hasUnlockedOnce=false;
+const FACE_GRACE_MS = 3500; // 3-4s grace before a missing face counts as a violation
+
+const quizStage=document.getElementById("quizStage");
+const quizLockOverlay=document.getElementById("quizLockOverlay");
+const lockTitle=document.getElementById("lockTitle");
+const lockMsg=document.getElementById("lockMsg");
+
+function lockQuizForCamera(title, msg){
+  const wasUnlocked = !quizStage.classList.contains("quiz-locked");
+  quizStage.classList.add("quiz-locked");
+  quizLockOverlay.style.display="flex";
+  lockTitle.textContent=title;
+  lockMsg.textContent=msg;
+  if(hasUnlockedOnce && wasUnlocked){
+    pauseQuizTimer();
+    log("Timer paused — quiz locked until you're back in frame.", "warn");
+  }
+}
+function unlockQuiz(){
+  const wasLocked = quizStage.classList.contains("quiz-locked");
+  quizStage.classList.remove("quiz-locked");
+  quizLockOverlay.style.display="none";
+  if(!hasUnlockedOnce){
+    hasUnlockedOnce=true;
+    log("Identity verified — quiz unlocked, timer started.", "ok");
+    startQuizTimer();
+  } else if(wasLocked){
+    log("Back in frame — quiz unlocked, timer resumed.", "ok");
+    startQuizTimer();
+  }
+}
+
+async function requestCamera(){
+  let stream;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({
+      video:{width:{ideal:640},height:{ideal:480},facingMode:"user"},
+      audio:true
+    });
+  }catch(err){
+    log("Mic+camera request blocked (" + err.message + "). Retrying with camera only…", "info");
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({ video:{width:{ideal:640},height:{ideal:480},facingMode:"user"} });
+      micStatus.textContent="MIC: BLOCKED"; micStatus.className="badge bad";
+      log("Microphone unavailable — check Windows Settings > Privacy > Microphone, and allow access for your browser.", "warn");
+    }catch(err2){
+      log("CRITICAL: Camera blocked — " + err2.message, "warn");
+      log("Camera error: "+err2.name+" — "+err2.message, "warn");
+      let hint="Your browser or Windows is blocking camera access. Click the camera icon in the address bar, allow access, then reload this page.";
+      if(window.self!==window.top) hint="This page is running inside an embedded preview, which blocks the camera. Download the file and open it directly in Chrome or Edge.";
+      else if(err2.name==="NotReadableError") hint="Your camera is being used by another tab or app. Close it (including the main-page tab), then reload this page.";
+      lockQuizForCamera("Camera blocked", hint);
+      return;
+    }
+  }
+  video.srcObject=stream;
+  camPlaceholder.style.display="none";
+  verifyBadge.style.display="flex";
+  log("Camera stream acquired.", "ok");
+  lockQuizForCamera("Verifying your face…", "Look directly at the camera to unlock the quiz.");
+  if(stream.getAudioTracks().length){
+    setupMic(stream);
+  }
+  await loadModels();
+}
+
+// Try to start the camera automatically as soon as the page loads.
+window.addEventListener("DOMContentLoaded", ()=>{
+  requestCamera().catch(()=>{
+    lockQuizForCamera("Camera required", "Click the camera box on the right to enable your camera — it's required before the quiz can start.");
+  });
+});
+
+function setupMic(stream){
+  try{
+    const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const source=audioCtx.createMediaStreamSource(stream);
+    const analyser=audioCtx.createAnalyser();
+    analyser.fftSize=512;
+    source.connect(analyser);
+    const data=new Uint8Array(analyser.frequencyBinCount);
+    micStatus.textContent="MIC: OK"; micStatus.className="badge on";
+    log("Microphone monitoring active.", "ok");
+
+    let elevatedSince=null;
+    setInterval(()=>{
+      analyser.getByteFrequencyData(data);
+      const avg=data.reduce((a,b)=>a+b,0)/data.length;
+      if(avg>55){
+        micStatus.textContent="MIC: LOUD"; micStatus.className="badge bad";
+        if(!elevatedSince) elevatedSince=Date.now();
+        else if(!isLocked && Date.now()-elevatedSince>6000){
+          triggerViolation("Sustained background audio detected", "🛑 Unusual audio detected");
+          elevatedSince=Date.now();
+        }
+      } else {
+        micStatus.textContent="MIC: OK"; micStatus.className="badge on";
+        elevatedSince=null;
+      }
+    }, 700);
+  }catch(e){
+    log("Microphone monitoring unavailable.", "info");
+  }
+}
+async function loadModels(){
+  const URL='https://raw.githubusercontent.com/vladmandic/face-api/master/model/';
+  await faceapi.nets.tinyFaceDetector.loadFromUri(URL);
+  modelsLoaded=true;
+  log("Face verification module ready.", "ok");
+  startFaceLoop();
+  loadObjectModel();
+}
+function startFaceLoop(){
+  const displaySize={width:320,height:240};
+  faceapi.matchDimensions(overlay, displaySize);
+
+  // Lower threshold = detects faces more easily (default 0.5 is too strict)
+  const options=new faceapi.TinyFaceDetectorOptions({ inputSize:416, scoreThreshold:0.3 });
+  const MISS_LIMIT=3; // consecutive empty checks before showing "face missing"
+  let misses=0;
+  let multiHits=0;
+
+  async function loop(){
+    if(isLocked) return;
+    try{
+      if(modelsLoaded && video.readyState>=2 && !video.paused){
+        const detections=await faceapi.detectAllFaces(video, options);
+        const ctx=overlay.getContext("2d");
+        ctx.clearRect(0,0,320,240);
+        faceapi.draw.drawDetections(overlay, faceapi.resizeResults(detections, displaySize));
+
+        // Only confident detections count as extra people
+        const strong=detections.filter(d=>d.score>=0.4);
+        const rawPeople=Math.max(detections.length>0?1:0, strong.length);
+        if(rawPeople>1) multiHits++; else multiHits=0;
+        const people=(rawPeople>1 && multiHits<2) ? 1 : rawPeople;
+
+        if(detections.length===0) misses++; else misses=0;
+
+        if(people===0 && misses<MISS_LIMIT){
+          // brief dropout: keep previous state
+        } else {
+          multiFaceStatus.textContent=`OCCUPANTS: ${people}`;
+          multiFaceStatus.className = people>1 ? "badge bad" : "badge on";
+
+          if(people===0){
+            faceStatus.textContent="FACE: MISSING"; faceStatus.className="badge bad";
+            verifyBadge.className="verify-badge bad"; verifyBadgeText.textContent="No face detected";
+            scanWrap.className="scan-wrap violated";
+            if(!faceMissingSince) faceMissingSince=Date.now();
+            const missingFor = Date.now()-faceMissingSince;
+            if(missingFor >= FACE_GRACE_MS){
+              lockQuizForCamera("Face not visible", "We can't see your face. Look directly at the camera to continue the quiz.");
+              if(!faceViolationFired){
+                triggerViolation(`Face not detected for ${(missingFor/1000).toFixed(1)}s`, "🛑 Face not visible");
+                faceViolationFired=true;
+              }
+            }
+          } else if(people>1){
+            faceStatus.textContent="FACE: OK"; faceStatus.className="badge on";
+            verifyBadge.className="verify-badge bad"; verifyBadgeText.textContent="Multiple faces";
+            scanWrap.className="scan-wrap violated";
+            faceMissingSince=null; faceViolationFired=false;
+            lockQuizForCamera("Extra person detected", "Only the candidate may be visible in frame. The quiz will unlock once you're alone in view.");
+            if(!multiFaceWarned){
+              triggerViolation("Multiple people detected in frame", "🛑 Extra person detected");
+              multiFaceWarned=true;
+              setTimeout(()=>multiFaceWarned=false, 8000);
+            }
+          } else {
+            faceStatus.textContent="FACE: OK"; faceStatus.className="badge on";
+            verifyBadge.className="verify-badge ok"; verifyBadgeText.textContent="Verified";
+            scanWrap.className="scan-wrap verified";
+            faceMissingSince=null; faceViolationFired=false;
+            if(detectorPending) lockQuizForCamera(detectorLock.title, detectorLock.msg);
+            else if(!objBlocked()) unlockQuiz();
+          }
+        }
+      }
+    }catch(e){
+      console.error("Detection error:", e);
+    }
+    setTimeout(loop, 600); // next check only after this one finished
+  }
+  loop();
+}
+
+
+/* ---------- Phone + extra person detection (COCO-SSD) ---------- */
+let objModel=null;
+let phoneVisible=false, phoneHits=0, phoneMiss=0, lastPhoneViolation=0;
+let extraPerson=false, personHits=0, personMiss=0, lastPersonViolation=0;
+function objBlocked(){ return phoneVisible || extraPerson; }
+// The quiz stays locked until the phone detector is ready
+let detectorPending=true;
+let detectorLock={ title:"Loading phone detector", msg:"Please wait a few seconds while the phone detector loads. The quiz will start automatically." };
+
+const phoneStatus=document.createElement("span");
+phoneStatus.className="badge";
+phoneStatus.innerHTML='<span class="led"></span>PHONE: —';
+document.querySelector(".status-grid").appendChild(phoneStatus);
+const aiSees=document.createElement("div");
+aiSees.style.cssText="margin-top:8px;font-size:10.5px;color:var(--muted);line-height:1.4;";
+aiSees.textContent="AI sees: —";
+document.querySelector(".status-grid").insertAdjacentElement("afterend", aiSees);
+function setPhoneBadge(text, cls){ phoneStatus.className="badge "+cls; phoneStatus.innerHTML='<span class="led"></span>'+text; }
+
+async function loadObjectModel(){
+  const withTimeout=(p,ms,label)=>Promise.race([
+    p, new Promise((_,rej)=>setTimeout(()=>rej(new Error(label+" timed out")),ms))
+  ]);
+  const loadScript=src=>new Promise((res,rej)=>{
+    const el=document.createElement("script");
+    el.src=src; el.onload=res; el.onerror=()=>rej(new Error("could not download "+src));
+    document.head.appendChild(el);
+  });
+  try{
+    setPhoneBadge("PHONE: LOADING…","");
+    lockQuizForCamera(detectorLock.title, detectorLock.msg);
+    setTimeout(()=>{
+      if(detectorPending){
+        detectorPending=false;
+        log("Phone detector is still loading — quiz started. Phone checks begin as soon as it is ready.", "warn");
+      }
+    }, 15000);
+    log("Loading phone detector (1/3: TensorFlow)…", "info");
+    if(typeof tf==="undefined" || !tf.loadGraphModel){
+      await withTimeout(loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"), 40000, "TensorFlow download");
+    }
+    log("Loading phone detector (2/3: detector library)…", "info");
+    if(typeof cocoSsd==="undefined"){
+      await withTimeout(loadScript("https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"), 40000, "detector library download");
+    }
+    log("Loading phone detector (3/3: model file)…", "info");
+    objModel=await withTimeout(cocoSsd.load({ base:"lite_mobilenet_v2" }), 90000, "model download");
+    setPhoneBadge("PHONE: CLEAR","on");
+    log("Phone & extra-person detection ready.", "ok");
+    detectorPending=false;   // face loop unlocks the quiz on its next check
+    objLoop();
+  }catch(e){
+    setPhoneBadge("PHONE: N/A","bad");
+    log("Phone detection failed to load: "+e.message+" — check your internet connection and reload.", "warn");
+    if(detectorPending){
+      detectorLock={ title:"Phone detector failed to load", msg:"Check your internet connection and reload this page. The quiz can't start without the phone detector." };
+      lockQuizForCamera(detectorLock.title, detectorLock.msg);
+    }
+    console.error(e);
+  }
+}
+
+async function objLoop(){
+  if(isLocked) return;
+  try{
+    if(objModel && video.readyState>=2 && !video.paused){
+      const t0=performance.now();
+      const preds=await objModel.detect(video, 10, 0.15);
+      const ms=Math.round(performance.now()-t0);
+      const seen=preds.filter(p=>p.score>=0.3).map(p=>p.class+" "+Math.round(p.score*100)+"%");
+      aiSees.textContent="AI sees: "+(seen.length?seen.join(", "):"nothing")+"  ("+ms+" ms/check)";
+      const directPhone=preds.some(p=>(p.class==="cell phone" && p.score>=0.2) || (p.class==="remote" && p.score>=0.3));
+      // If the face is hidden and the AI sees a device-like object, it's most likely a phone covering the camera view
+      const SUSPECT=["cell phone","remote","book","laptop","tv","keyboard","mouse"];
+      const blocker=!!faceMissingSince && preds.some(p=>SUSPECT.includes(p.class) && p.score>=0.3);
+      const phoneNow=directPhone || blocker;
+      const persons=preds.filter(p=>p.class==="person" && p.score>=0.5).length;
+
+      // ---- phone ----
+      const strongPhone=preds.some(p=>(p.class==="cell phone" && p.score>=0.35) || (p.class==="remote" && p.score>=0.45));
+      if(phoneNow){ phoneHits += strongPhone ? 2 : 1; phoneMiss=0; } else { phoneMiss++; phoneHits=0; }
+      if(!phoneVisible && phoneHits>=2){
+        phoneVisible=true;
+        setPhoneBadge("PHONE: DETECTED","bad");
+        lockQuizForCamera(directPhone ? "Mobile phone detected" : "Face blocked by an object","Phones and objects covering your face are not allowed. Remove it from view to continue.");
+        if(Date.now()-lastPhoneViolation>10000){
+          lastPhoneViolation=Date.now();
+          triggerViolation(directPhone ? "Mobile phone detected in frame" : "Phone or object blocking the face", directPhone ? "🛑 Phone detected" : "🛑 Object blocking camera view");
+        }
+      } else if(phoneVisible && phoneMiss>=6){
+        phoneVisible=false;
+        setPhoneBadge("PHONE: CLEAR","on");
+        log("Phone no longer visible.", "ok");
+      }
+
+      // ---- extra person (body, works even if their face is turned away) ----
+      if(persons>=2){ personHits++; personMiss=0; } else { personMiss++; personHits=0; }
+      if(!extraPerson && personHits>=2){
+        extraPerson=true;
+        lockQuizForCamera("Extra person detected","Only the candidate may be visible in frame. The quiz will unlock once you're alone in view.");
+        if(Date.now()-lastPersonViolation>8000){
+          lastPersonViolation=Date.now();
+          triggerViolation("Multiple people detected in frame", "🛑 Extra person detected");
+        }
+      } else if(extraPerson && personMiss>=6){
+        extraPerson=false;
+        log("Back to one person in frame.", "ok");
+      }
+    }
+  }catch(e){
+    console.error("Object detection error:", e);
+  }
+  setTimeout(objLoop, 30);
+}
+
+log("Quiz loaded — 10 random questions selected.", "sys");
+</script>
+</body>
+</html>
