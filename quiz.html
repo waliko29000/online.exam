@@ -877,7 +877,7 @@ let extraPerson=false, personHits=0, personMiss=0, lastPersonViolation=0;
 function objBlocked(){ return phoneVisible || extraPerson; }
 // The quiz stays locked until the phone detector is ready
 let detectorPending=true;
-let detectorLock={ title:"Loading phone detector", msg:"Please wait a few seconds while the phone detector loads. The quiz will start automatically." };
+let detectorLock={ title:"Loading device detector", msg:"Please wait a few seconds while the device detector loads. The quiz will start automatically." };
 
 const phoneStatus=document.createElement("span");
 phoneStatus.className="badge";
@@ -904,28 +904,28 @@ async function loadObjectModel(){
     setTimeout(()=>{
       if(detectorPending){
         detectorPending=false;
-        log("Phone detector is still loading — quiz started. Phone checks begin as soon as it is ready.", "warn");
+        log("Device detector is still loading — quiz started. Device checks begin as soon as it is ready.", "warn");
       }
     }, 15000);
-    log("Loading phone detector (1/3: TensorFlow)…", "info");
+    log("Loading device detector (1/3: TensorFlow)…", "info");
     if(typeof tf==="undefined" || !tf.loadGraphModel){
       await withTimeout(loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"), 40000, "TensorFlow download");
     }
-    log("Loading phone detector (2/3: detector library)…", "info");
+    log("Loading device detector (2/3: detector library)…", "info");
     if(typeof cocoSsd==="undefined"){
       await withTimeout(loadScript("https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"), 40000, "detector library download");
     }
-    log("Loading phone detector (3/3: model file)…", "info");
+    log("Loading device detector (3/3: model file)…", "info");
     objModel=await withTimeout(cocoSsd.load({ base:"lite_mobilenet_v2" }), 90000, "model download");
     setPhoneBadge("DEVICE: CLEAR","on");
-    log("Phone & extra-person detection ready.", "ok");
+    log("Device & extra-person detection ready.", "ok");
     detectorPending=false;   // face loop unlocks the quiz on its next check
     objLoop();
   }catch(e){
     setPhoneBadge("DEVICE: N/A","bad");
-    log("Phone detection failed to load: "+e.message+" — check your internet connection and reload.", "warn");
+    log("Device detection failed to load: "+e.message+" — check your internet connection and reload.", "warn");
     if(detectorPending){
-      detectorLock={ title:"Phone detector failed to load", msg:"Check your internet connection and reload this page. The quiz can't start without the phone detector." };
+      detectorLock={ title:"Device detector failed to load", msg:"Check your internet connection and reload this page. The quiz can't start without the device detector." };
       lockQuizForCamera(detectorLock.title, detectorLock.msg);
     }
     console.error(e);
@@ -951,7 +951,7 @@ async function objLoop(){
       const seen=preds.filter(p=>p.score>=0.3).map(p=>p.class+" "+Math.round(p.score*100)+"%");
       aiSees.textContent="AI sees: "+(seen.length?seen.join(", "):"nothing")+"  ("+ms+" ms/check)";
       // Any device the AI lists at 30%+ triggers instantly (same cutoff as the "AI sees" line)
-      const DEVICE_NAMES={ "cell phone":"Mobile phone", "remote":"Device", "laptop":"Laptop", "tv":"Screen / TV" };
+      const DEVICE_NAMES={ "cell phone":"Device", "remote":"Device", "laptop":"Device", "tv":"Device" };
       const deviceHits=preds.filter(p=>DEVICE_NAMES[p.class]);
       const strongDevice=deviceHits.find(p=>p.score>=0.3);
       const weakDevice=!strongDevice && deviceHits.find(p=>p.score>=0.2 && (p.class==="cell phone"||p.class==="remote"));
@@ -968,13 +968,13 @@ async function objLoop(){
       if(!phoneVisible && phoneHits>=2){
         phoneVisible=true;
         setPhoneBadge("DEVICE: DETECTED","bad");
-        lockQuizForCamera(directPhone ? deviceName+" detected" : "Face blocked by an object",
-          directPhone ? "Phones, laptops and other devices are not allowed during the exam. Remove it from view to continue."
+        lockQuizForCamera(directPhone ? "A device has been detected" : "Face blocked by an object",
+          directPhone ? "Devices are not allowed during the exam. Remove it from view to continue."
                       : "Objects covering your face are not allowed. Remove it from view to continue.");
         if(Date.now()-lastPhoneViolation>10000){
           lastPhoneViolation=Date.now();
-          triggerViolation(directPhone ? deviceName+" detected in frame" : "Object blocking the face",
-                           directPhone ? "🛑 "+deviceName+" detected" : "🛑 Object blocking camera view");
+          triggerViolation(directPhone ? "A device has been detected in frame" : "Object blocking the face",
+                           directPhone ? "🛑 Device detected" : "🛑 Object blocking camera view");
         }
       } else if(phoneVisible && phoneMiss>=6){
         phoneVisible=false;
