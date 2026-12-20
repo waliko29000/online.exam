@@ -244,14 +244,14 @@ body{-webkit-touch-callout:none;}
   <div class="popup-box">
     <h2 id="alertTitle">⚠️ Are you still there?</h2>
     <p id="alertMsg">No activity was detected. This has been logged as a violation.</p>
-    <button onclick="closeAlert()">I'm here — resume quiz</button>
+    <button id="alertBtn" onclick="closeAlert()">I'm here — resume quiz</button>
   </div>
 </div>
 
 <div id="lockOverlay">
   <div class="popup-box">
-    <h2>🔒 Quiz Locked</h2>
-    <p>Violation limit exceeded. Your current answers have been submitted automatically and this session is flagged for review.</p>
+    <h2 id="lockOverlayTitle">🔒 Quiz Locked</h2>
+    <p id="lockOverlayMsg">Violation limit exceeded. Your current answers have been submitted automatically and this session is flagged for review.</p>
     <button onclick="downloadReport()" style="margin-bottom:10px;">Download Report</button>
   </div>
 </div>
@@ -527,7 +527,7 @@ const alertTitle=document.getElementById("alertTitle");
 const alertMsg=document.getElementById("alertMsg");
 const lockOverlay=document.getElementById("lockOverlay");
 
-function triggerViolation(msg, title="⚠️ Violation detected"){
+function triggerViolation(msg, title="⚠️ Violation detected", body){
   if(isLocked) return;
   violationCount++;
   violationHistory.push({time:new Date().toLocaleTimeString(), msg});
@@ -535,7 +535,8 @@ function triggerViolation(msg, title="⚠️ Violation detected"){
   meterFill.style.width=Math.min(100,(violationCount/VIOLATION_LIMIT)*100)+"%";
   log("VIOLATION: " + msg, "warn");
   alertTitle.textContent=title;
-  alertMsg.textContent=msg + " — this has been logged.";
+  alertMsg.textContent=body || (msg + " — this has been logged.");
+  document.getElementById("alertBtn").textContent = body ? "I understand" : "I'm here — resume quiz";
   alertPopup.style.display="flex";
   if(violationCount>=VIOLATION_LIMIT) lockQuiz();
 }
@@ -545,6 +546,18 @@ function lockQuiz(){
   submitQuiz();
   lockOverlay.style.display="flex";
   log("QUIZ LOCKED: violation limit exceeded.", "warn");
+}
+
+function suspendExam(reason){
+  if(isLocked) return;
+  isLocked=true;
+  violationHistory.push({time:new Date().toLocaleTimeString(), msg:"EXAM SUSPENDED — "+reason});
+  closeAlert();
+  submitQuiz();
+  document.getElementById("lockOverlayTitle").textContent="🚫 Exam Suspended";
+  document.getElementById("lockOverlayMsg").textContent=reason+" You were given a final warning and did not comply, so your exam has been suspended and your answers submitted. This session is flagged for review.";
+  lockOverlay.style.display="flex";
+  log("EXAM SUSPENDED: "+reason, "warn");
 }
 
 function downloadReport(){
@@ -834,7 +847,7 @@ function startFaceLoop(){
             if(!faceMissingSince) faceMissingSince=Date.now();
             const missingFor = Date.now()-faceMissingSince;
             if(missingFor >= FACE_GRACE_MS){
-              lockQuizForCamera("Face not visible", "We can't see your face. Look directly at the camera to continue the quiz.");
+              if(!objBlocked()) lockQuizForCamera("Face not visible", "We can't see your face. Look directly at the camera to continue the quiz.");
               if(!faceViolationFired){
                 triggerViolation(`Face not detected for ${(missingFor/1000).toFixed(1)}s`, "🛑 Face not visible");
                 faceViolationFired=true;
@@ -845,7 +858,7 @@ function startFaceLoop(){
             verifyBadge.className="verify-badge bad"; verifyBadgeText.textContent="Multiple faces";
             scanWrap.className="scan-wrap violated";
             faceMissingSince=null; faceViolationFired=false;
-            lockQuizForCamera("Extra person detected", "Only the candidate may be visible in frame. The quiz will unlock once you're alone in view.");
+            if(!objBlocked()) lockQuizForCamera("Extra person detected", "Only the candidate may be visible in frame. The quiz will unlock once you're alone in view.");
             if(!multiFaceWarned){
               triggerViolation("Multiple people detected in frame", "🛑 Extra person detected");
               multiFaceWarned=true;
@@ -932,6 +945,35 @@ async function loadObjectModel(){
   }
 }
 
+/* ---------- Escalation: final warning, then suspension ---------- */
+const ESC_WARN_MS=8000;       // still there 8s after being blocked  -> FINAL WARNING
+const ESC_SUSPEND_MS=20000;   // still there 20s after being blocked -> exam suspended
+function makeEscalator(label){
+  let since=null, warned=false;
+  return {
+    start(){ since=Date.now(); warned=false; },
+    stop(){ since=null; warned=false; },
+    tick(){
+      if(since===null || isLocked) return;
+      const elapsed=Date.now()-since;
+      if(!warned && elapsed>=ESC_WARN_MS){
+        warned=true;
+        triggerViolation(label+" still in view after warning", "🚨 FINAL WARNING",
+          "FINAL WARNING: "+label.toLowerCase()+" is still in view. Remove it immediately — if it stays, you will be suspended from this exam.");
+      }
+      if(warned){
+        const left=Math.max(0, Math.ceil((ESC_SUSPEND_MS-elapsed)/1000));
+        lockMsg.textContent="FINAL WARNING: remove it from view now. You will be suspended from this exam in "+left+"s.";
+      }
+      if(elapsed>=ESC_SUSPEND_MS){
+        suspendExam(label+" remained in view after a final warning.");
+      }
+    }
+  };
+}
+const deviceEsc=makeEscalator("A device");
+const personEsc=makeEscalator("Another person");
+
 const detCanvas=document.createElement("canvas");
 function frameForDetection(){
   if(!IS_MOBILE) return video;
@@ -967,6 +1009,7 @@ async function objLoop(){
       if(phoneNow){ phoneHits += strongDevice ? 2 : 1; phoneMiss=0; } else { phoneMiss++; phoneHits=0; }
       if(!phoneVisible && phoneHits>=2){
         phoneVisible=true;
+        deviceEsc.start();
         setPhoneBadge("DEVICE: DETECTED","bad");
         lockQuizForCamera(directPhone ? "A device has been detected" : "Face blocked by an object",
           directPhone ? "Devices are not allowed during the exam. Remove it from view to continue."
@@ -978,15 +1021,19 @@ async function objLoop(){
         }
       } else if(phoneVisible && phoneMiss>=6){
         phoneVisible=false;
+        deviceEsc.stop();
         setPhoneBadge("DEVICE: CLEAR","on");
         log("Device no longer visible.", "ok");
       }
+
+      if(phoneVisible) deviceEsc.tick();
 
       // ---- extra person (body, works even if their face is turned away) ----
       const solidPersons=preds.filter(p=>p.class==="person" && p.score>=0.6).length>=2;
       if(persons>=2){ personHits += solidPersons ? 2 : 1; personMiss=0; } else { personMiss++; personHits=0; }
       if(!extraPerson && personHits>=2){
         extraPerson=true;
+        personEsc.start();
         lockQuizForCamera("Extra person detected","Only the candidate may be visible in frame. The quiz will unlock once you're alone in view.");
         if(Date.now()-lastPersonViolation>8000){
           lastPersonViolation=Date.now();
@@ -994,8 +1041,10 @@ async function objLoop(){
         }
       } else if(extraPerson && personMiss>=6){
         extraPerson=false;
+        personEsc.stop();
         log("Back to one person in frame.", "ok");
       }
+      if(extraPerson) personEsc.tick();
     }
   }catch(e){
     console.error("Object detection error:", e);
