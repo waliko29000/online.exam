@@ -536,14 +536,14 @@ function triggerViolation(msg, title="⚠️ Violation detected", body){
   log("VIOLATION: " + msg, "warn");
   alertTitle.textContent=title;
   alertMsg.textContent=body || (msg + " — this has been logged.");
-  document.getElementById("alertBtn").textContent = body ? "I understand" : "I'm here — resume quiz";
+  document.getElementById("alertBtn").textContent = body ? "I Understand" : "I'm here — resume quiz";
   alertPopup.style.display="flex";
   if(violationCount>=VIOLATION_LIMIT) lockQuiz();
 }
 function showAlertPopup(title, body){
   alertTitle.textContent=title;
   alertMsg.textContent=body;
-  document.getElementById("alertBtn").textContent="I understand";
+  document.getElementById("alertBtn").textContent="I Understand";
   alertPopup.style.display="flex";
 }
 function closeAlert(){ alertPopup.style.display="none"; }
@@ -554,14 +554,14 @@ function lockQuiz(){
   log("QUIZ LOCKED: violation limit exceeded.", "warn");
 }
 
-function suspendExam(reason){
+function suspendExam(reason, body){
   if(isLocked) return;
   isLocked=true;
   violationHistory.push({time:new Date().toLocaleTimeString(), msg:"EXAM SUSPENDED — "+reason});
   closeAlert();
   submitQuiz();
-  document.getElementById("lockOverlayTitle").textContent="🚫 Exam Suspended";
-  document.getElementById("lockOverlayMsg").textContent=reason+" You were given a final warning and did not comply, so your exam has been suspended and your answers submitted. This session is flagged for review.";
+  document.getElementById("lockOverlayTitle").textContent="🚫 EXAM SUSPENDED";
+  document.getElementById("lockOverlayMsg").textContent=body;
   lockOverlay.style.display="flex";
   log("EXAM SUSPENDED: "+reason, "warn");
 }
@@ -956,7 +956,8 @@ const ESC_WARN_MS=6000;        // 6s of the device staying in view  -> FINAL WAR
 const ESC_SUSPEND_MS=15000;    // 15s of the device staying in view -> exam suspended
 const ESC_GAP_MS=3000;         // detection can drop out up to 3s and still count as "in view"
 const ESC_FORGIVE_MS=10000;    // only after 10s fully clear does the clock reset
-function makeEscalator(label){
+function makeEscalator(o){
+  // o = { logMsg, warnViolation, warnTitle, warnBody, suspendReason, suspendBody }
   let accum=0, pending=0, lastTs=null, lastSeenAt=0, warned=false, announced=false;
   return {
     // call on every check: seenNow = is it visible in this frame?
@@ -965,13 +966,10 @@ function makeEscalator(label){
       const dt = lastTs===null ? 0 : Math.min(now-lastTs, 2000);
       lastTs=now;
       if(seenNow){
-        accum += dt + pending;      // a short dropout only counts once the device shows up again
+        accum += dt + pending;      // a short dropout only counts once it shows up again
         pending=0;
         lastSeenAt=now;
-        if(!announced){
-          announced=true;
-          log(label+" in view — remove it now or you will be suspended in "+Math.round(ESC_SUSPEND_MS/1000)+"s.", "warn");
-        }
+        if(!announced){ announced=true; log(o.logMsg, "warn"); }
       } else if(lastSeenAt>0){
         const sinceSeen=now-lastSeenAt;
         if(sinceSeen<ESC_GAP_MS) pending+=dt;
@@ -983,22 +981,33 @@ function makeEscalator(label){
       if(isLocked) return;
       if(!warned && accum>=ESC_WARN_MS){
         warned=true;
-        triggerViolation(label+" still in view after warning", "🚨 FINAL WARNING",
-          "FINAL WARNING: "+label.toLowerCase()+" is still in view. Remove it immediately — if it stays, you will be suspended from this exam.");
+        triggerViolation(o.warnViolation, o.warnTitle, o.warnBody);
         try{ navigator.vibrate && navigator.vibrate([250,120,250,120,250]); }catch(_){}
       }
       if(warned && (now-lastSeenAt)<ESC_GAP_MS){
         const left=Math.max(0, Math.ceil((ESC_SUSPEND_MS-accum)/1000));
-        lockMsg.textContent="FINAL WARNING: remove it from view now. You will be suspended from this exam in "+left+"s.";
+        lockMsg.textContent="This incident has been recorded and will be reviewed. Suspension in "+left+"s.";
       }
-      if(accum>=ESC_SUSPEND_MS){
-        suspendExam(label+" remained in view after a final warning.");
-      }
+      if(accum>=ESC_SUSPEND_MS) suspendExam(o.suspendReason, o.suspendBody);
     }
   };
 }
-const deviceEsc=makeEscalator("A device");
-const personEsc=makeEscalator("Another person");
+const deviceEsc=makeEscalator({
+  logMsg:"Unauthorized device still detected — suspension in "+Math.round(ESC_SUSPEND_MS/1000)+"s.",
+  warnViolation:"Unauthorized device still detected (repeated violation)",
+  warnTitle:"🚨 SECOND VIOLATION RECORDED",
+  warnBody:"The device is still being detected. This has been recorded as a repeated violation. Your exam is being suspended.",
+  suspendReason:"unauthorized device remained in view",
+  suspendBody:"A prohibited device was detected during your exam and remained in view. Your exam has been suspended, your answers submitted, and your session flagged for review by our team."
+});
+const personEsc=makeEscalator({
+  logMsg:"Additional person still detected — suspension in "+Math.round(ESC_SUSPEND_MS/1000)+"s.",
+  warnViolation:"Additional person still detected (repeated violation)",
+  warnTitle:"🚨 SECOND VIOLATION RECORDED",
+  warnBody:"Another person is still being detected in your camera view. This has been recorded as a repeated violation. Your exam is being suspended.",
+  suspendReason:"additional person remained in view",
+  suspendBody:"Another person was detected in your camera view during your exam and remained in view. Your exam has been suspended, your answers submitted, and your session flagged for review by our team."
+});
 
 const detCanvas=document.createElement("canvas");
 function frameForDetection(){
@@ -1036,10 +1045,9 @@ async function objLoop(){
       if(!phoneVisible && phoneHits>=2){
         phoneVisible=true;
         // 1) pop up the alert the instant a device is seen
-        const popTitle = directPhone ? "🚨 Device detected" : "🛑 Object blocking camera view";
-        const popBody  = directPhone
-          ? "A device has been detected in your camera view. Remove it immediately — if it stays in view, you will be suspended from this exam."
-          : "An object is blocking your face. Remove it immediately — if it stays in view, you will be suspended from this exam.";
+        const popTitle = directPhone ? "🚨 UNAUTHORIZED DEVICE DETECTED" : "🚨 UNAUTHORIZED OBJECT DETECTED";
+        const popBody  = (directPhone ? "A device has been detected in your camera view. " : "An object covering your face has been detected in your camera view. ")
+          + "This is a serious violation of the exam rules. The incident has been recorded with your session ID and time, and our team will review it. Your exam may be suspended and you may face disqualification.";
         if(Date.now()-lastPhoneViolation>10000){
           lastPhoneViolation=Date.now();
           triggerViolation(directPhone ? "A device has been detected in frame" : "Object blocking the face", popTitle, popBody);
@@ -1049,9 +1057,8 @@ async function objLoop(){
         try{ navigator.vibrate && navigator.vibrate([250,120,250]); }catch(_){}
         // 2) then lock the quiz
         setPhoneBadge("DEVICE: DETECTED","bad");
-        lockQuizForCamera(directPhone ? "A device has been detected" : "Face blocked by an object",
-          directPhone ? "Devices are not allowed during the exam. Remove it from view to continue."
-                      : "Objects covering your face are not allowed. Remove it from view to continue.");
+        lockQuizForCamera(directPhone ? "Quiz locked: unauthorized device" : "Quiz locked: object blocking camera",
+          "This incident has been recorded and will be reviewed.");
       } else if(phoneVisible && phoneMiss>=6){
         phoneVisible=false;
         setPhoneBadge("DEVICE: CLEAR","on");
