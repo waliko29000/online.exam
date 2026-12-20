@@ -253,6 +253,32 @@ canvas{width:100%;height:100%;}                 /* overlay scales with the video
   .protocol-grid{grid-template-columns:1fr;}
   .hero h1{font-size:26px;}
 }
+
+/* ===== Starting-exam loader ===== */
+#startLoader{
+  display:none;position:fixed;inset:0;z-index:1200;align-items:center;justify-content:center;padding:20px;
+  background:rgba(238,244,252,.94);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+#startLoader.show{display:flex;animation:loaderFade .25s ease-out;}
+@keyframes loaderFade{from{opacity:0}to{opacity:1}}
+.loader-box{
+  width:100%;max-width:360px;text-align:center;background:var(--panel);border:1px solid var(--border);
+  border-radius:18px;padding:32px 24px;box-shadow:0 20px 60px rgba(15,37,71,.18);
+}
+.loader-spinner{
+  width:54px;height:54px;margin:0 auto 18px;border-radius:50%;
+  border:5px solid var(--verify-dim);border-top-color:var(--verify);animation:loaderSpin .9s linear infinite;
+}
+@keyframes loaderSpin{to{transform:rotate(360deg)}}
+.loader-box h3{margin:0 0 6px;font-size:19px;}
+.loader-box p{margin:0 0 20px;font-size:13.5px;color:var(--muted);min-height:20px;transition:opacity .2s;}
+.loader-track{height:6px;border-radius:4px;background:var(--panel-2);border:1px solid var(--border);overflow:hidden;}
+.loader-fill{height:100%;width:0;background:var(--verify);border-radius:4px;}
+#startLoader.show .loader-fill{animation:loaderFill 2.2s ease-in-out forwards;}
+@keyframes loaderFill{to{width:100%}}
+@media(prefers-reduced-motion:reduce){
+  .loader-spinner{animation-duration:2.5s;}
+}
 </style>
 </head>
 
@@ -394,8 +420,17 @@ canvas{width:100%;height:100%;}                 /* overlay scales with the video
   </div>
 
   <div class="actions">
-    <button id="startBtn" class="btn-primary" onclick="startExam()" disabled>Face Verification Required</button>
+    <button id="startBtn" class="btn-primary" onclick="startExam()" disabled>▶ Start Examination</button>
     <button class="btn-ghost" onclick="downloadReport()">Export Log</button>
+  </div>
+</div>
+
+<div id="startLoader" role="status" aria-live="polite">
+  <div class="loader-box">
+    <div class="loader-spinner"></div>
+    <h3>Starting your exam</h3>
+    <p id="loaderMsg">Identity verified ✓</p>
+    <div class="loader-track"><div class="loader-fill"></div></div>
   </div>
 </div>
 
@@ -514,12 +549,8 @@ async function acquireMedia(){
 /* ---------- Start button state ---------- */
 function updateStartButton(){
   if(isExamStarted) return;
-  let label, ready=false;
-  if(!faceInFrame)          label="Face Verification Required";
-  else if(!agree.checked)   label="Tick the box above to continue";
-  else { label="▶ Start Examination"; ready=true; }
-  startBtn.disabled=!ready;
-  startBtn.textContent=label;
+  startBtn.textContent="▶ Start Examination";           // label never changes
+  startBtn.disabled=!(faceInFrame && agree.checked);    // clickable once face is verified and box is ticked
 }
 agree.addEventListener("change", updateStartButton);   // react instantly when the box is ticked
 
@@ -839,10 +870,26 @@ function startExam(){
   if(!faceInFrame) triggerViolation("Face not detected at start");
 
   log("Redirecting to quiz…", "info");
+  showStartLoader();
   setTimeout(()=>{
     window.location.href="quiz.html";
-  }, 1800);
+  }, 2200);
 }
+
+/* ---------- "Starting your exam" loader ---------- */
+function showStartLoader(){
+  const loader=document.getElementById("startLoader");
+  const msg=document.getElementById("loaderMsg");
+  loader.classList.add("show");
+  const steps=[[0,"Identity verified ✓"],[700,"Securing your session…"],[1400,"Opening the quiz…"]];
+  steps.forEach(([t,text])=>setTimeout(()=>{ msg.textContent=text; },t));
+  // warm up the quiz page while the loader is showing
+  const pf=document.createElement("link"); pf.rel="prefetch"; pf.href="quiz.html"; document.head.appendChild(pf);
+}
+// If the person comes back with the Back button, don't leave the loader on screen
+window.addEventListener("pageshow", e=>{
+  if(e.persisted) document.getElementById("startLoader").classList.remove("show");
+});
 
 function finishExam(){
   log("Exam session ended.", "ok");
