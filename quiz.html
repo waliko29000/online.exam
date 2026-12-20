@@ -225,6 +225,16 @@ canvas{width:100%;height:100%;}                 /* overlay scales with the video
   .quiz-lock-overlay{padding:14px;}
   .popup-box{padding:24px 18px;}
 }
+
+/* ===== Anti-copy / anti-screenshot deterrents ===== */
+body{-webkit-touch-callout:none;}
+#quizPanel,#quizPanel *,#resultPanel,#resultPanel *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+#quizPanel.shield{filter:blur(18px);pointer-events:none;}     /* instant hide when focus is lost / screenshot key pressed */
+#watermark{position:fixed;inset:0;pointer-events:none;z-index:40;opacity:.09;}
+@media print{
+  body *{display:none !important;}
+  body::before{content:"Printing is disabled during the exam.";display:block !important;padding:40px;font:20px sans-serif;}
+}
 </style>
 </head>
 
@@ -806,7 +816,8 @@ function startFaceLoop(){
         const strong=detections.filter(d=>d.score>=0.4);
         const rawPeople=Math.max(detections.length>0?1:0, strong.length);
         if(rawPeople>1) multiHits++; else multiHits=0;
-        const people=(rawPeople>1 && multiHits<2) ? 1 : rawPeople;
+        const confidentSecond=detections.filter(d=>d.score>=0.55).length>1;
+        const people=(rawPeople>1 && multiHits<2 && !confidentSecond) ? 1 : rawPeople;
 
         if(detections.length===0) misses++; else misses=0;
 
@@ -921,12 +932,21 @@ async function loadObjectModel(){
   }
 }
 
+const detCanvas=document.createElement("canvas");
+function frameForDetection(){
+  if(!IS_MOBILE) return video;
+  const vw=video.videoWidth||640, vh=video.videoHeight||480;
+  const w=320, h=Math.round(w*vh/vw);
+  if(detCanvas.width!==w || detCanvas.height!==h){ detCanvas.width=w; detCanvas.height=h; }
+  detCanvas.getContext("2d").drawImage(video,0,0,w,h);
+  return detCanvas;
+}
 async function objLoop(){
   if(isLocked) return;
   try{
     if(objModel && video.readyState>=2 && !video.paused){
       const t0=performance.now();
-      const preds=await objModel.detect(video, 10, 0.15);
+      const preds=await objModel.detect(frameForDetection(), 10, 0.15);
       const ms=Math.round(performance.now()-t0);
       const seen=preds.filter(p=>p.score>=0.3).map(p=>p.class+" "+Math.round(p.score*100)+"%");
       aiSees.textContent="AI sees: "+(seen.length?seen.join(", "):"nothing")+"  ("+ms+" ms/check)";
@@ -963,7 +983,8 @@ async function objLoop(){
       }
 
       // ---- extra person (body, works even if their face is turned away) ----
-      if(persons>=2){ personHits++; personMiss=0; } else { personMiss++; personHits=0; }
+      const solidPersons=preds.filter(p=>p.class==="person" && p.score>=0.6).length>=2;
+      if(persons>=2){ personHits += solidPersons ? 2 : 1; personMiss=0; } else { personMiss++; personHits=0; }
       if(!extraPerson && personHits>=2){
         extraPerson=true;
         lockQuizForCamera("Extra person detected","Only the candidate may be visible in frame. The quiz will unlock once you're alone in view.");
@@ -981,6 +1002,55 @@ async function objLoop(){
   }
   setTimeout(objLoop, 30);
 }
+
+
+/* ============ Anti-copy / anti-screenshot deterrents ============ */
+(function(){
+  const panel=document.getElementById("quizPanel");
+  let lastProtect=0;
+  function protectViolation(msg){
+    if(Date.now()-lastProtect>5000){ lastProtect=Date.now(); triggerViolation(msg, "🛑 Not allowed"); }
+  }
+  function hideQuizBriefly(ms){
+    panel.classList.add("shield");
+    setTimeout(()=>{ if(document.hasFocus()) panel.classList.remove("shield"); }, ms);
+  }
+
+  // block copying, cutting, pasting, selecting, dragging and the long-press / right-click menu
+  ["copy","cut","paste","contextmenu","dragstart","selectstart"].forEach(evt=>{
+    document.addEventListener(evt, e=>e.preventDefault());
+  });
+
+  // screenshot keys, print, copy shortcuts, developer tools
+  function onKey(e){
+    const k=(e.key||"").toLowerCase();
+    const mod=e.ctrlKey||e.metaKey;
+    if(k==="printscreen" || (mod && e.shiftKey && ["s","3","4","5"].includes(k))){
+      hideQuizBriefly(3000);
+      try{ navigator.clipboard.writeText("Screenshots are not allowed during the exam."); }catch(_){}
+      protectViolation("Screenshot key/shortcut used");
+    } else if(e.type==="keydown"){
+      if(mod && k==="p"){ e.preventDefault(); protectViolation("Print attempt"); }
+      else if(mod && ["c","x","a","s","u"].includes(k)){ e.preventDefault(); log("Blocked shortcut: "+(e.ctrlKey?"Ctrl":"Cmd")+"+"+k.toUpperCase(), "warn"); }
+      else if(k==="f12" || (mod && e.shiftKey && ["i","j","c"].includes(k))){ e.preventDefault(); protectViolation("Developer tools shortcut"); }
+    }
+  }
+  document.addEventListener("keydown", onKey);
+  document.addEventListener("keyup", onKey);      // PrintScreen only fires keyup on some systems
+  window.addEventListener("beforeprint", ()=>protectViolation("Print attempt"));
+
+  // hide the questions the moment the window loses focus (many screenshot tools do this)
+  window.addEventListener("blur", ()=>panel.classList.add("shield"));
+  window.addEventListener("focus", ()=>panel.classList.remove("shield"));
+  document.addEventListener("visibilitychange", ()=>panel.classList.toggle("shield", document.hidden));
+
+  // faint watermark with the session ID so a leaked screenshot can be traced
+  const svg="<svg xmlns='http://www.w3.org/2000/svg' width='300' height='180'><text x='20' y='110' transform='rotate(-25 150 90)' font-family='Arial,sans-serif' font-size='17' font-weight='700' fill='#000'>SESSION "+sessionId+"</text></svg>";
+  const wm=document.createElement("div");
+  wm.id="watermark";
+  wm.style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
+  document.body.appendChild(wm);
+})();
 
 log("Quiz loaded — 10 random questions selected.", "sys");
 </script>
