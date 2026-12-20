@@ -644,45 +644,99 @@ function unlockQuiz(){
   }
 }
 
-async function requestCamera(){
-  let stream;
-  try{
-    stream=await navigator.mediaDevices.getUserMedia({
-      video:{width:{ideal:640},height:{ideal:480},facingMode:"user"},
-      audio:true
-    });
-  }catch(err){
-    log("Mic+camera request blocked (" + err.message + "). Retrying with camera only…", "info");
-    try{
-      stream=await navigator.mediaDevices.getUserMedia({ video:{width:{ideal:640},height:{ideal:480},facingMode:"user"} });
-      micStatus.textContent="MIC: BLOCKED"; micStatus.className="badge bad";
-      log("Microphone unavailable — check Windows Settings > Privacy > Microphone, and allow access for your browser.", "warn");
-    }catch(err2){
-      log("CRITICAL: Camera blocked — " + err2.message, "warn");
-      log("Camera error: "+err2.name+" — "+err2.message, "warn");
-      let hint="Your browser or Windows is blocking camera access. Click the camera icon in the address bar, allow access, then reload this page.";
-      if(window.self!==window.top) hint="This page is running inside an embedded preview, which blocks the camera. Download the file and open it directly in Chrome or Edge.";
-      else if(err2.name==="NotReadableError") hint="Your camera is being used by another tab or app. Close it (including the main-page tab), then reload this page.";
-      lockQuizForCamera("Camera blocked", hint);
-      return;
-    }
+/* ---------- Device + camera helpers ---------- */
+const IS_MOBILE=/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (navigator.maxTouchPoints>1 && Math.min(screen.width,screen.height)<900);
+const IN_APP_BROWSER=/FBAN|FBAV|Instagram|MicroMessenger|Snapchat|TikTok|Telegram|Line\/|; wv\)/i.test(navigator.userAgent);
+const MODEL_URLS=[
+  'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/',          // fast CDN, same version as the script
+  'https://raw.githubusercontent.com/vladmandic/face-api/master/model/' // fallback
+];
+let faceModelPromise=null;
+function preloadFaceModel(){
+  if(!faceModelPromise){
+    faceModelPromise=(async()=>{
+      let lastErr;
+      for(const url of MODEL_URLS){
+        try{ await faceapi.nets.tinyFaceDetector.loadFromUri(url); return; }
+        catch(e){ lastErr=e; }
+      }
+      faceModelPromise=null;
+      throw lastErr;
+    })();
   }
+  return faceModelPromise;
+}
+// Start downloading the face model right away, so scanning is quick once the camera is allowed
+window.addEventListener("DOMContentLoaded", ()=>{ preloadFaceModel().catch(()=>{}); });
+
+function explainMediaError(err, what){
+  const n=(err&&err.name)||"";
+  const w=what.toLowerCase();
+  if(!window.isSecureContext) return "This page isn't opened over https://, so the browser blocks the "+w+". Open the https:// link.";
+  if(IN_APP_BROWSER) return "You're inside an app's built-in browser (WhatsApp, Instagram, etc.), which blocks the "+w+". Tap the ⋮ / share icon and choose “Open in Chrome” or “Open in Safari”.";
+  if(n==="NotAllowedError"||n==="PermissionDeniedError") return what+" access is blocked for this site. Tap the 🔒 / ⓘ icon next to the address bar → Permissions, set Camera and Microphone to Allow, then reload. (iPhone: Settings → Safari → Camera / Microphone → Allow.)";
+  if(n==="NotFoundError"||n==="DevicesNotFoundError") return "No "+w+" was found on this device.";
+  if(n==="NotReadableError"||n==="TrackStartError") return "Your "+w+" is being used by another app or tab. Close it and try again.";
+  return what+" error: "+((err&&err.message)||n||"unknown");
+}
+
+// Ask for camera + mic. If that fails, retry camera alone so a mic problem never blocks the camera.
+async function acquireMedia(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    const e=new Error("This browser can't access the camera"); e.name="NotSupportedError"; throw e;
+  }
+  const vc={ width:{ideal:640}, height:{ideal:480}, facingMode:"user" };
+  try{
+    return { stream: await navigator.mediaDevices.getUserMedia({ video:vc, audio:true }), micError:null };
+  }catch(e1){
+    const stream=await navigator.mediaDevices.getUserMedia({ video:vc });
+    return { stream, micError:e1 };
+  }
+}
+
+let requestingCamera=false;
+async function requestCamera(){
+  if(requestingCamera) return;
+  requestingCamera=true;
+  let media;
+  try{
+    media=await acquireMedia();
+  }catch(err){
+    requestingCamera=false;
+    log("CRITICAL: Camera blocked — "+(err.name||"")+": "+(err.message||""), "warn");
+    let hint=explainMediaError(err,"Camera");
+    if(window.self!==window.top) hint="This page is running inside an embedded preview, which blocks the camera. Open it directly in your browser.";
+    lockQuizForCamera("Camera blocked", hint);
+    return;
+  }
+  const { stream, micError }=media;
   video.srcObject=stream;
   camPlaceholder.style.display="none";
   verifyBadge.style.display="flex";
   log("Camera stream acquired.", "ok");
   lockQuizForCamera("Verifying your face…", "Look directly at the camera to unlock the quiz.");
-  if(stream.getAudioTracks().length){
+  if(micError){
+    micStatus.textContent="MIC: BLOCKED"; micStatus.className="badge bad";
+    log("Microphone unavailable. "+explainMediaError(micError,"Microphone"), "warn");
+  } else if(stream.getAudioTracks().length){
     setupMic(stream);
   }
   await loadModels();
+  requestingCamera=false;
 }
 
-// Try to start the camera automatically as soon as the page loads.
-window.addEventListener("DOMContentLoaded", ()=>{
-  requestCamera().catch(()=>{
-    lockQuizForCamera("Camera required", "Click the camera box on the right to enable your camera — it's required before the quiz can start.");
-  });
+// Only start the camera by itself if this site was already allowed (e.g. on the main page).
+// Otherwise ask the person to tap, so the permission prompt never appears out of nowhere.
+window.addEventListener("DOMContentLoaded", async ()=>{
+  let state="unknown";
+  try{ state=(await navigator.permissions.query({ name:"camera" })).state; }catch(e){}
+  if(state==="granted"){
+    requestCamera().catch(()=>{});
+  } else if(state==="denied"){
+    lockQuizForCamera("Camera blocked", explainMediaError({ name:"NotAllowedError" },"Camera"));
+  } else {
+    lockQuizForCamera("Tap to enable your camera", "Tap the camera box to allow camera & microphone. They're required before the quiz can start.");
+  }
 });
 
 function setupMic(stream){
@@ -717,8 +771,13 @@ function setupMic(stream){
   }
 }
 async function loadModels(){
-  const URL='https://raw.githubusercontent.com/vladmandic/face-api/master/model/';
-  await faceapi.nets.tinyFaceDetector.loadFromUri(URL);
+  try{
+    await preloadFaceModel();
+  }catch(e){
+    log("Face model failed to load — check your internet connection and reload. ("+((e&&e.message)||e)+")", "warn");
+    lockQuizForCamera("Face check unavailable", "The face-check model couldn't be downloaded. Check your internet connection and reload this page.");
+    return;
+  }
   modelsLoaded=true;
   log("Face verification module ready.", "ok");
   startFaceLoop();
@@ -729,7 +788,7 @@ function startFaceLoop(){
   faceapi.matchDimensions(overlay, displaySize);
 
   // Lower threshold = detects faces more easily (default 0.5 is too strict)
-  const options=new faceapi.TinyFaceDetectorOptions({ inputSize:416, scoreThreshold:0.3 });
+  const options=new faceapi.TinyFaceDetectorOptions({ inputSize:(IS_MOBILE?224:416), scoreThreshold:0.3 });
   const MISS_LIMIT=3; // consecutive empty checks before showing "face missing"
   let misses=0;
   let multiHits=0;
@@ -794,7 +853,7 @@ function startFaceLoop(){
     }catch(e){
       console.error("Detection error:", e);
     }
-    setTimeout(loop, 600); // next check only after this one finished
+    setTimeout(loop, IS_MOBILE?800:600); // next check only after this one finished
   }
   loop();
 }
