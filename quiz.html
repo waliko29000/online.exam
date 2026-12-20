@@ -946,26 +946,46 @@ async function loadObjectModel(){
 }
 
 /* ---------- Escalation: final warning, then suspension ---------- */
-const ESC_WARN_MS=8000;       // still there 8s after being blocked  -> FINAL WARNING
-const ESC_SUSPEND_MS=20000;   // still there 20s after being blocked -> exam suspended
+const ESC_WARN_MS=8000;        // 8s of the device being in view  -> FINAL WARNING
+const ESC_SUSPEND_MS=20000;    // 20s of the device being in view -> exam suspended
+const ESC_GAP_MS=3000;         // detection can drop out up to 3s and still count as "in view"
+const ESC_FORGIVE_MS=10000;    // only after 10s fully clear does the clock reset
 function makeEscalator(label){
-  let since=null, warned=false;
+  let accum=0, pending=0, lastTs=null, lastSeenAt=0, warned=false, announced=false;
   return {
-    start(){ since=Date.now(); warned=false; },
-    stop(){ since=null; warned=false; },
-    tick(){
-      if(since===null || isLocked) return;
-      const elapsed=Date.now()-since;
-      if(!warned && elapsed>=ESC_WARN_MS){
+    // call on every check: seenNow = is it visible in this frame?
+    update(seenNow){
+      const now=Date.now();
+      const dt = lastTs===null ? 0 : Math.min(now-lastTs, 2000);
+      lastTs=now;
+      if(seenNow){
+        accum += dt + pending;      // a short dropout only counts once the device shows up again
+        pending=0;
+        lastSeenAt=now;
+        if(!announced){
+          announced=true;
+          log(label+" in view — final warning in "+Math.round(ESC_WARN_MS/1000)+"s, suspension in "+Math.round(ESC_SUSPEND_MS/1000)+"s unless removed.", "warn");
+        }
+      } else if(lastSeenAt>0){
+        const sinceSeen=now-lastSeenAt;
+        if(sinceSeen<ESC_GAP_MS) pending+=dt;
+        else {
+          pending=0;
+          if(sinceSeen>=ESC_FORGIVE_MS){ accum=0; warned=false; announced=false; }   // clear long enough: start over
+        }
+      }
+      if(isLocked) return;
+      if(!warned && accum>=ESC_WARN_MS){
         warned=true;
         triggerViolation(label+" still in view after warning", "🚨 FINAL WARNING",
           "FINAL WARNING: "+label.toLowerCase()+" is still in view. Remove it immediately — if it stays, you will be suspended from this exam.");
+        try{ navigator.vibrate && navigator.vibrate([250,120,250,120,250]); }catch(_){}
       }
-      if(warned){
-        const left=Math.max(0, Math.ceil((ESC_SUSPEND_MS-elapsed)/1000));
+      if(warned && (now-lastSeenAt)<ESC_GAP_MS){
+        const left=Math.max(0, Math.ceil((ESC_SUSPEND_MS-accum)/1000));
         lockMsg.textContent="FINAL WARNING: remove it from view now. You will be suspended from this exam in "+left+"s.";
       }
-      if(elapsed>=ESC_SUSPEND_MS){
+      if(accum>=ESC_SUSPEND_MS){
         suspendExam(label+" remained in view after a final warning.");
       }
     }
@@ -1009,7 +1029,6 @@ async function objLoop(){
       if(phoneNow){ phoneHits += strongDevice ? 2 : 1; phoneMiss=0; } else { phoneMiss++; phoneHits=0; }
       if(!phoneVisible && phoneHits>=2){
         phoneVisible=true;
-        deviceEsc.start();
         setPhoneBadge("DEVICE: DETECTED","bad");
         lockQuizForCamera(directPhone ? "A device has been detected" : "Face blocked by an object",
           directPhone ? "Devices are not allowed during the exam. Remove it from view to continue."
@@ -1021,19 +1040,17 @@ async function objLoop(){
         }
       } else if(phoneVisible && phoneMiss>=6){
         phoneVisible=false;
-        deviceEsc.stop();
         setPhoneBadge("DEVICE: CLEAR","on");
         log("Device no longer visible.", "ok");
       }
 
-      if(phoneVisible) deviceEsc.tick();
+      deviceEsc.update(phoneNow);
 
       // ---- extra person (body, works even if their face is turned away) ----
       const solidPersons=preds.filter(p=>p.class==="person" && p.score>=0.6).length>=2;
       if(persons>=2){ personHits += solidPersons ? 2 : 1; personMiss=0; } else { personMiss++; personHits=0; }
       if(!extraPerson && personHits>=2){
         extraPerson=true;
-        personEsc.start();
         lockQuizForCamera("Extra person detected","Only the candidate may be visible in frame. The quiz will unlock once you're alone in view.");
         if(Date.now()-lastPersonViolation>8000){
           lastPersonViolation=Date.now();
@@ -1041,10 +1058,9 @@ async function objLoop(){
         }
       } else if(extraPerson && personMiss>=6){
         extraPerson=false;
-        personEsc.stop();
         log("Back to one person in frame.", "ok");
       }
-      if(extraPerson) personEsc.tick();
+      personEsc.update(persons>=2);
     }
   }catch(e){
     console.error("Object detection error:", e);
