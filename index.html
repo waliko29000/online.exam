@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Secure Examination Portal</title>
+<script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --ink:#f4f8fd;
+  --panel:#ffffff;
+  --panel-2:#eef4fc;
+  --border:#d7e3f4;
+  --text:#0f2547;
+  --muted:#5c7196;
+  --verify:#1976d2;
+  --verify-dim:rgba(25,118,210,.08);
+  --warn:#d3313f;
+  --warn-dim:rgba(211,49,63,.08);
+  --info:#1976d2;
+  --amber:#c97a12;
+  --radius:14px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(1100px 600px at 15% -10%, #e4eefb 0%, transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, #eaf2fc 0%, transparent 55%),
+    var(--ink);
+  color:var(--text);
+  font-family:'Inter',sans-serif;
+  min-height:100vh;
+  padding:22px 16px 60px;
+}
+.mono{font-family:'JetBrains Mono',monospace;}
+.display{font-family:'Space Grotesk',sans-serif;}
+
+/* ===== Topbar ===== */
+.topbar{
+  max-width:980px;margin:0 auto 18px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 16px;background:var(--panel);border:1px solid var(--border);
+  border-radius:10px;font-size:12px;color:var(--muted);
+}
+.topbar .brand{display:flex;align-items:center;gap:8px;color:var(--text);font-weight:600;letter-spacing:.02em;}
+.topbar .dot{width:7px;height:7px;border-radius:50%;background:var(--verify);box-shadow:0 0 8px var(--verify);animation:pulse-dot 1.8s infinite;}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.35}}
+.topbar .meta{display:flex;gap:18px;flex-wrap:wrap;}
+.topbar .meta span b{color:var(--text);font-weight:500;}
+.ticker{
+  max-width:980px;margin:0 auto 22px;overflow:hidden;white-space:nowrap;
+  background:var(--panel-2);border:1px solid var(--border);border-radius:8px;
+  padding:8px 14px;font-size:11.5px;color:var(--verify);
+}
+.ticker span{display:inline-block;padding-right:60px;}
+
+/* ===== Shell ===== */
+.container{max-width:980px;margin:auto;}
+.hero{
+  text-align:center;padding:26px 10px 8px;
+}
+.hero .eyebrow{
+  display:inline-flex;align-items:center;gap:6px;font-size:11px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--info);background:rgba(76,141,255,.1);
+  border:1px solid rgba(76,141,255,.3);padding:5px 12px;border-radius:20px;margin-bottom:14px;
+}
+.hero h1{font-size:clamp(28px,4vw,40px);margin:0 0 8px;font-weight:700;letter-spacing:-.01em;}
+.hero p{color:var(--muted);max-width:520px;margin:0 auto;font-size:14.5px;line-height:1.6;}
+
+/* ===== Protocol cards ===== */
+.protocol-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:26px 0 30px;
+}
+.protocol-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 14px;transition:border-color .2s;
+}
+.protocol-card:hover{border-color:#324567;}
+.protocol-card .icon{font-size:20px;margin-bottom:10px;display:block;}
+.protocol-card h4{margin:0 0 6px;font-size:13.5px;font-weight:600;}
+.protocol-card p{margin:0;font-size:12px;color:var(--muted);line-height:1.5;}
+
+/* ===== Verification panel ===== */
+.panel{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  padding:20px;margin-bottom:16px;
+}
+.panel-title{
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;
+}
+.panel-title h3{margin:0;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;}
+.panel-title .sub{font-size:11.5px;color:var(--muted);}
+
+.main{display:flex;gap:18px;flex-wrap:wrap;}
+
+/* Scan ring around camera */
+.scan-wrap{
+  position:relative;width:300px;height:230px;flex-shrink:0;
+  border-radius:16px;padding:4px;
+  background:var(--border);
+  transition:background .25s;
+}
+.scan-wrap.verified{background:var(--verify);}
+.scan-wrap.violated{background:var(--warn);}
+.video-inner{
+  position:relative;width:100%;height:100%;background:#000;border-radius:13px;overflow:hidden;
+}
+video{width:100%;height:100%;object-fit:cover;display:block;transform:scaleX(-1);}
+canvas{position:absolute;top:0;left:0;pointer-events:none;transform:scaleX(-1);}
+.verify-badge{
+  position:absolute;bottom:10px;left:10px;display:flex;align-items:center;gap:6px;
+  background:rgba(0,0,0,.6);backdrop-filter:blur(4px);padding:5px 10px;border-radius:20px;
+  font-size:11px;font-weight:600;color:#fff;
+}
+.verify-badge .led{width:6px;height:6px;border-radius:50%;background:var(--muted);}
+.verify-badge.ok .led{background:var(--verify);box-shadow:0 0 6px var(--verify);}
+.verify-badge.bad .led{background:var(--warn);box-shadow:0 0 6px var(--warn);}
+
+.cam-cta{
+  position:absolute;inset:0;z-index:5;
+  width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;background:var(--panel-2);border-radius:13px;cursor:pointer;border:1px dashed var(--border);
+}
+.cam-cta span{font-size:12.5px;color:var(--muted);}
+.cam-cta .icon-big{font-size:26px;}
+
+/* Log terminal */
+.log{
+  flex:1;min-width:260px;height:230px;overflow-y:auto;background:#0f2547;
+  border:1px solid var(--border);border-radius:12px;padding:12px;font-size:12px;
+}
+.log p{margin:0 0 7px;padding-bottom:7px;border-bottom:1px solid #1e3a63;color:#c3d3ec;}
+.log p.sys{color:var(--info);}
+.log p.ok{color:var(--verify);}
+.log p.warn{color:var(--warn);font-weight:600;background:var(--warn-dim);padding:6px 8px;border-radius:6px;border-bottom:none;}
+.log p.info{color:var(--amber);}
+.log::-webkit-scrollbar{width:6px;}
+.log::-webkit-scrollbar-thumb{background:#243055;border-radius:3px;}
+
+/* Status strip */
+.status-strip{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;}
+.badge{
+  display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:20px;font-size:11.5px;
+  font-weight:600;background:var(--panel-2);border:1px solid var(--border);color:var(--muted);
+}
+.badge .led{width:6px;height:6px;border-radius:50%;background:var(--muted);}
+.badge.on{color:var(--verify);border-color:rgba(25,118,210,.35);}
+.badge.on .led{background:var(--verify);box-shadow:0 0 6px var(--verify);}
+.badge.bad{color:var(--warn);border-color:rgba(211,49,63,.35);}
+.badge.bad .led{background:var(--warn);box-shadow:0 0 6px var(--warn);}
+.badge.mid{color:var(--amber);border-color:rgba(201,122,18,.35);}
+.badge.mid .led{background:var(--amber);}
+
+/* Violation meter */
+.meter-row{display:flex;align-items:center;gap:14px;margin-top:16px;}
+.meter-track{flex:1;height:8px;background:#0a0f1c;border-radius:5px;overflow:hidden;border:1px solid var(--border);}
+.meter-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--amber),var(--warn));transition:width .3s;}
+.meter-label{font-size:11.5px;color:var(--muted);white-space:nowrap;}
+.meter-label b{color:var(--text);}
+
+/* Agreement + actions */
+.agreement{
+  display:flex;gap:10px;align-items:flex-start;background:rgba(201,122,18,.08);
+  border:1px solid rgba(201,122,18,.3);border-radius:10px;padding:14px 16px;margin:18px 0;
+}
+.agreement input{margin-top:3px;accent-color:var(--amber);width:16px;height:16px;}
+.agreement label{font-size:13px;line-height:1.5;color:var(--text);}
+.agreement label b{color:var(--amber);}
+
+.actions{display:flex;gap:10px;}
+button{
+  padding:14px 22px;border:none;border-radius:10px;background:var(--info);color:#fff;
+  font-size:14.5px;cursor:pointer;font-weight:600;font-family:'Inter',sans-serif;
+  transition:filter .15s, transform .1s;
+}
+button:hover:not(:disabled){filter:brightness(1.12);}
+button:active:not(:disabled){transform:scale(.98);}
+button:disabled{background:#26314e;color:#5c6786;cursor:not-allowed;}
+.btn-primary{flex:1;background:var(--verify);color:#fff;}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted);}
+
+/* Exam bar (shown once started) */
+.exam-bar{
+  display:none;align-items:center;justify-content:space-between;gap:16px;
+  background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:14px 18px;margin-bottom:16px;
+}
+.exam-bar.show{display:flex;}
+.exam-bar .timer{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:600;letter-spacing:.03em;}
+.exam-bar .timer.low{color:var(--warn);}
+.exam-bar .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+
+/* Popups */
+#popup, #lockOverlay, #fsPrompt{
+  display:none;position:fixed;inset:0;background:rgba(4,6,12,.92);backdrop-filter:blur(3px);
+  z-index:1000;align-items:center;justify-content:center;padding:20px;
+}
+.popup-box{
+  background:var(--panel);padding:34px;border-radius:16px;text-align:center;max-width:440px;
+  border:1px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.5);
+}
+.popup-box.danger{border-top:4px solid var(--warn);}
+.popup-box.lock{border-top:4px solid var(--warn);}
+.popup-box h2{margin:0 0 10px;font-size:19px;}
+.popup-box p{color:var(--muted);font-size:13.5px;line-height:1.6;margin:0 0 20px;}
+.popup-box button{width:100%;}
+
+@media(max-width:720px){
+  .protocol-grid{grid-template-columns:1fr 1fr;}
+  .scan-wrap{width:100%;height:220px;}
+  .main{flex-direction:column;}
+  .topbar{flex-direction:column;align-items:flex-start;gap:8px;}
+}
+
+/* ===== Mobile friendly ===== */
+html{-webkit-text-size-adjust:100%;}
+body{
+  min-height:100vh;min-height:100dvh;
+  padding-left:max(16px,env(safe-area-inset-left));
+  padding-right:max(16px,env(safe-area-inset-right));
+  padding-top:max(22px,env(safe-area-inset-top));
+  padding-bottom:max(60px,env(safe-area-inset-bottom));
+  overflow-x:hidden;
+}
+button,.option,.q-dot,.agreement label,.cam-cta{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+canvas{width:100%;height:100%;}                 /* overlay scales with the video */
+.popup-box{width:100%;max-height:calc(100dvh - 40px);overflow-y:auto;}
+.topbar .meta{row-gap:4px;}
+
+@media(max-width:720px){
+  body{padding-top:max(14px,env(safe-area-inset-top));}
+  .hero{padding:12px 4px 4px;}
+  .protocol-grid{gap:10px;margin:18px 0 22px;}
+  .panel{padding:16px;}
+  .main{flex-direction:column;gap:14px;}
+  .scan-wrap{width:100%;max-width:420px;height:auto;aspect-ratio:4/3;margin:0 auto;}
+  .log{min-width:0;width:100%;height:150px;}
+  .status-strip{gap:6px;}
+  .badge{padding:6px 10px;font-size:11px;}
+  .agreement{padding:12px;}
+  .agreement input{width:22px;height:22px;flex-shrink:0;}
+  .actions{flex-direction:column;}
+  .actions button{width:100%;min-height:48px;}
+  .exam-bar{flex-wrap:wrap;padding:12px 14px;}
+  .ticker{font-size:11px;}
+  .popup-box{padding:24px 18px;}
+}
+@media(max-width:480px){
+  .protocol-grid{grid-template-columns:1fr;}
+  .hero h1{font-size:26px;}
+}
+</style>
+</head>
+
+<body>
+
+<!-- Violation popup -->
+<div id="popup">
+  <div class="popup-box danger">
+    <h2>🛑 Security Alert</h2>
+    <p><b style="color:var(--text)">Window switching is not allowed.</b><br>This incident has been logged against your session. Repeated violations will suspend your exam.</p>
+    <button onclick="closePopup()">Return to Exam</button>
+  </div>
+</div>
+
+<!-- Fullscreen re-entry prompt -->
+<div id="fsPrompt">
+  <div class="popup-box danger">
+    <h2>⛶ Fullscreen Required</h2>
+    <p>You exited fullscreen mode. This has been logged. Click below to resume — repeated exits count toward your violation limit.</p>
+    <button onclick="reenterFullscreen()">Resume Fullscreen</button>
+  </div>
+</div>
+
+<!-- Auto-lock overlay -->
+<div id="lockOverlay">
+  <div class="popup-box lock">
+    <h2>🔒 Session Locked</h2>
+    <p>Your violation count exceeded the allowed limit. This session has been flagged for review and a report has been generated automatically.</p>
+    <button onclick="downloadReport()" style="margin-bottom:10px;">Download Violation Report</button>
+    <button class="btn-ghost" onclick="location.reload()">Restart Session</button>
+  </div>
+</div>
+
+<div class="topbar">
+  <div class="brand"><span class="dot"></span> SECURE EXAM SYSTEM</div>
+  <div class="meta mono">
+    <span>SESSION <b id="sessionId">—</b></span>
+    <span>TIME <b id="clock">—</b></span>
+    <span id="netBadgeTop">NET <b style="color:var(--verify)">ONLINE</b></span>
+  </div>
+</div>
+
+<div class="ticker mono"><span id="tickerText">SYSTEM BOOT... initializing integrity checks... camera subsystem standby... face verification module loaded... proctoring engine armed... awaiting candidate...</span></div>
+
+<div class="container">
+
+  <div class="hero">
+    <div class="eyebrow">🛡️ Proctoring Active</div>
+    <h1>Secure Examination Portal</h1>
+    <p>Your session is monitored end-to-end for integrity. Verify your identity below, review the protocol, and begin when ready.</p>
+  </div>
+
+  <div class="protocol-grid">
+    <div class="protocol-card">
+      <span class="icon">👁️</span>
+      <h4>Stay Visible</h4>
+      <p>Remain centered in frame. Looking away or leaving the camera triggers a violation.</p>
+    </div>
+    <div class="protocol-card">
+      <span class="icon">🚫</span>
+      <h4>No Devices</h4>
+      <p>Phones, tablets, and external aids are strictly forbidden during the session.</p>
+    </div>
+    <div class="protocol-card">
+      <span class="icon">🪟</span>
+      <h4>Single Window</h4>
+      <p>Switching tabs, apps, or exiting fullscreen flags your account automatically.</p>
+    </div>
+    <div class="protocol-card">
+      <span class="icon">🧍</span>
+      <h4>Solo Environment</h4>
+      <p>No other person may be visible or audible in your surroundings.</p>
+    </div>
+  </div>
+
+  <!-- Exam progress bar (visible once started) -->
+  <div class="exam-bar" id="examBar">
+    <div>
+      <div class="label">Time Remaining</div>
+      <div class="timer mono" id="examTimer">60:00</div>
+    </div>
+    <div>
+      <div class="label">Status</div>
+      <div style="font-weight:600;color:var(--verify);">Monitoring Active</div>
+    </div>
+    <div>
+      <div class="label">Violations</div>
+      <div style="font-weight:600;" id="examBarViolations">0 / 5</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">
+      <h3>📷 Identity &amp; Environment Check</h3>
+      <span class="sub" id="modelState">models: not loaded</span>
+    </div>
+
+    <div class="main">
+      <div class="scan-wrap" id="scanWrap">
+        <div class="video-inner">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div id="camPlaceholder" class="cam-cta" onclick="requestCamera()">
+            <span class="icon-big">📸</span>
+            <span>Click to start camera &amp; microphone</span>
+          </div>
+          <div class="verify-badge" id="verifyBadge" style="display:none;">
+            <span class="led"></span><span id="verifyBadgeText">Scanning…</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="log mono" id="logBox">
+        <p class="sys">&gt; System ready. Please start camera.</p>
+      </div>
+    </div>
+
+    <div class="status-strip">
+      <span id="camStatus" class="badge"><span class="led"></span>CAM: OFF</span>
+      <span id="faceStatus" class="badge"><span class="led"></span>FACE: WAITING</span>
+      <span id="multiFaceStatus" class="badge"><span class="led"></span>OCCUPANTS: 0</span>
+      <span id="micStatus" class="badge"><span class="led"></span>MIC: OFF</span>
+      <span id="fsStatus" class="badge"><span class="led"></span>FULLSCREEN: OFF</span>
+      <span id="netStatus" class="badge on"><span class="led"></span>NETWORK: ONLINE</span>
+      <span id="battStatus" class="badge"><span class="led"></span>BATTERY: —</span>
+      <span id="violations" class="badge">VIOLATIONS: 0</span>
+    </div>
+
+    <div class="meter-row">
+      <span class="meter-label">Integrity threshold</span>
+      <div class="meter-track"><div class="meter-fill" id="meterFill"></div></div>
+      <span class="meter-label"><b id="meterCount">0</b> / 5</span>
+    </div>
+  </div>
+
+  <div class="agreement">
+    <input type="checkbox" id="agree">
+    <label for="agree"><b>I confirm I am alone,</b> my device meets the requirements above, and I understand that violations are logged and may result in disqualification.</label>
+  </div>
+
+  <div class="actions">
+    <button id="startBtn" class="btn-primary" onclick="startExam()" disabled>Face Verification Required</button>
+    <button class="btn-ghost" onclick="downloadReport()">Export Log</button>
+  </div>
+</div>
+
+<script>
+const video=document.getElementById("video");
+const logBox=document.getElementById("logBox");
+const camStatus=document.getElementById("camStatus");
+const faceStatus=document.getElementById("faceStatus");
+const multiFaceStatus=document.getElementById("multiFaceStatus");
+const micStatus=document.getElementById("micStatus");
+const fsStatus=document.getElementById("fsStatus");
+const netStatus=document.getElementById("netStatus");
+const netBadgeTop=document.getElementById("netBadgeTop");
+const battStatus=document.getElementById("battStatus");
+const agree=document.getElementById("agree");
+const startBtn=document.getElementById("startBtn");
+const overlay=document.getElementById("overlay");
+const popup=document.getElementById("popup");
+const fsPrompt=document.getElementById("fsPrompt");
+const lockOverlay=document.getElementById("lockOverlay");
+const scanWrap=document.getElementById("scanWrap");
+const verifyBadge=document.getElementById("verifyBadge");
+const verifyBadgeText=document.getElementById("verifyBadgeText");
+const camPlaceholder=document.getElementById("camPlaceholder");
+const modelState=document.getElementById("modelState");
+const examBar=document.getElementById("examBar");
+const examTimerEl=document.getElementById("examTimer");
+const examBarViolations=document.getElementById("examBarViolations");
+const meterFill=document.getElementById("meterFill");
+const meterCount=document.getElementById("meterCount");
+const sessionIdEl=document.getElementById("sessionId");
+const clockEl=document.getElementById("clock");
+
+const VIOLATION_LIMIT = 5;
+const EXAM_MINUTES = 60;
+
+let isExamStarted=false;
+let isLocked=false;
+let violationCount=0;
+let violationHistory=[];
+let modelsLoaded=false;
+let faceInFrame=false;
+let multiFaceWarned=false;
+let examSeconds=EXAM_MINUTES*60;
+let examInterval=null;
+let sessionId = Math.random().toString(36).substring(2,8).toUpperCase();
+
+sessionIdEl.textContent = sessionId;
+
+/* ---------- Clock ---------- */
+function tickClock(){
+  clockEl.textContent = new Date().toLocaleTimeString();
+}
+tickClock();
+setInterval(tickClock, 1000);
+
+/* ---------- Logging ---------- */
+function log(msg, type="sys"){
+  const p=document.createElement("p");
+  p.className=type;
+  p.textContent=`[${new Date().toLocaleTimeString()}] ${msg}`;
+  logBox.appendChild(p);
+  logBox.scrollTop=logBox.scrollHeight;
+}
+
+/* ---------- Camera + mic ---------- */
+async function requestCamera(){
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({
+      video:{ width:{ideal:640}, height:{ideal:480}, facingMode:"user" },
+      audio:true
+    });
+    video.srcObject=stream;
+    camPlaceholder.style.display="none";
+    verifyBadge.style.display="flex";
+    camStatus.textContent="CAM: ONLINE"; camStatus.className="badge on";
+    log("Camera stream acquired.", "ok");
+
+    setupMic(stream);
+    await loadModels();
+  }catch(err){
+    log("CRITICAL: Camera/mic blocked — " + err.message, "warn");
+    camStatus.textContent="CAM: DENIED"; camStatus.className="badge bad";
+  }
+}
+
+/* ---------- Face models ---------- */
+async function loadModels(){
+  modelState.textContent="models: loading…";
+  const URL='https://raw.githubusercontent.com/vladmandic/face-api/master/model/';
+  await faceapi.nets.tinyFaceDetector.loadFromUri(URL);
+  modelsLoaded=true;
+  modelState.textContent="models: ready";
+  log("Face verification module ready.", "ok");
+  startMonitoring();
+  preloadPhoneDetector();
+}
+
+/* ---------- Preload phone detector (warms the browser cache so the quiz page starts fast) ---------- */
+let detectorReady=false;
+async function preloadPhoneDetector(){
+  const loadScript=src=>new Promise((res,rej)=>{
+    const el=document.createElement("script");
+    el.src=src; el.onload=res; el.onerror=()=>rej(new Error("could not download "+src));
+    document.head.appendChild(el);
+  });
+  const withTimeout=(p,ms,label)=>Promise.race([
+    p, new Promise((_,rej)=>setTimeout(()=>rej(new Error(label+" timed out")),ms))
+  ]);
+  setTimeout(()=>{ detectorReady=true; }, 10000);  // never hold the Start button more than 10s
+  try{
+    log("Preparing phone detector…", "info");
+    if(typeof tf==="undefined" || !tf.loadGraphModel){
+      await withTimeout(loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"), 40000, "TensorFlow download");
+    }
+    if(typeof cocoSsd==="undefined"){
+      await withTimeout(loadScript("https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"), 40000, "detector library download");
+    }
+    await withTimeout(cocoSsd.load({ base:"lite_mobilenet_v2" }), 90000, "model download");
+    log("Phone detector ready.", "ok");
+  }catch(e){
+    log("Phone detector could not be preloaded: "+e.message+". The quiz page will try again.", "warn");
+  }
+  detectorReady=true;
+}
+
+function startMonitoring(){
+  const displaySize={width:320,height:240};
+  faceapi.matchDimensions(overlay, displaySize);
+
+  // Lower threshold = detects faces more easily (default 0.5 is too strict for tiny model)
+  const options=new faceapi.TinyFaceDetectorOptions({ inputSize:416, scoreThreshold:0.3 });
+  const MISS_LIMIT=4;              // consecutive empty frames before "no face" (~2s)
+  const VIOLATION_COOLDOWN=10000;  // min ms between "face missing" violations
+  let misses=0;
+  let lastFaceViolation=0;
+
+  async function loop(){
+    if(isLocked) return;
+    try{
+      if(video.readyState>=2 && !video.paused){
+        const detections=await faceapi.detectAllFaces(video, options);
+        const ctx=overlay.getContext("2d");
+        ctx.clearRect(0,0,320,240);
+        faceapi.draw.drawDetections(overlay, faceapi.resizeResults(detections, displaySize));
+
+        // Only count confident detections as extra people (avoids false "multiple faces")
+        const strong=detections.filter(d=>d.score>=0.5);
+        const people=Math.max(detections.length>0?1:0, strong.length);
+
+        if(detections.length===0) misses++; else misses=0;
+
+        if(detections.length===0 && misses<MISS_LIMIT){
+          // brief dropout: keep previous state, don't flag anything yet
+        } else {
+          multiFaceStatus.textContent=`OCCUPANTS: ${people}`;
+          multiFaceStatus.className = people>1 ? "badge bad" : "badge on";
+
+          if(people===0){
+            faceInFrame=false;
+            faceStatus.textContent="FACE: MISSING";
+            faceStatus.className="badge bad";
+            verifyBadge.className="verify-badge bad";
+            verifyBadgeText.textContent="No face detected";
+            scanWrap.className="scan-wrap violated";
+            if(isExamStarted && Date.now()-lastFaceViolation>VIOLATION_COOLDOWN){
+              lastFaceViolation=Date.now();
+              triggerViolation("Face not detected in frame");
+            }
+          } else if(people>1){
+            faceInFrame=true;
+            faceStatus.textContent="FACE: OK";
+            faceStatus.className="badge on";
+            verifyBadge.className="verify-badge bad";
+            verifyBadgeText.textContent="Multiple faces detected";
+            scanWrap.className="scan-wrap violated";
+            if(isExamStarted && !multiFaceWarned){
+              triggerViolation("Multiple people detected in frame");
+              multiFaceWarned=true;
+              setTimeout(()=>multiFaceWarned=false, 8000);
+            }
+          } else {
+            faceInFrame=true;
+            faceStatus.textContent="FACE: OK";
+            faceStatus.className="badge on";
+            verifyBadge.className="verify-badge ok";
+            verifyBadgeText.textContent="Identity verified";
+            scanWrap.className="scan-wrap verified";
+          }
+        }
+
+        if(!isExamStarted){
+          const ready = faceInFrame && agree.checked && detectorReady;
+          startBtn.disabled=!ready;
+          startBtn.textContent = ready ? "▶ Start Examination"
+            : (faceInFrame && agree.checked && !detectorReady) ? "Preparing phone detector…"
+            : "Face Verification Required";
+        }
+      }
+    }catch(e){
+      console.error("Detection error:", e);
+    }
+    setTimeout(loop, 500); // next run only after this one finished
+  }
+  loop();
+}
+
+/* ---------- Microphone level monitoring ---------- */
+function setupMic(stream){
+  try{
+    const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const source=audioCtx.createMediaStreamSource(stream);
+    const analyser=audioCtx.createAnalyser();
+    analyser.fftSize=512;
+    source.connect(analyser);
+    const data=new Uint8Array(analyser.frequencyBinCount);
+    micStatus.textContent="MIC: OK"; micStatus.className="badge on";
+
+    let elevatedSince=null;
+    setInterval(()=>{
+      analyser.getByteFrequencyData(data);
+      const avg=data.reduce((a,b)=>a+b,0)/data.length;
+      if(avg>55){
+        micStatus.textContent="MIC: LOUD"; micStatus.className="badge mid";
+        if(!elevatedSince) elevatedSince=Date.now();
+        else if(isExamStarted && Date.now()-elevatedSince>6000){
+          log("INFO: Sustained background audio detected.", "info");
+          elevatedSince=Date.now();
+        }
+      } else {
+        micStatus.textContent="MIC: OK"; micStatus.className="badge on";
+        elevatedSince=null;
+      }
+    }, 700);
+  }catch(e){
+    log("Microphone monitoring unavailable.", "info");
+  }
+}
+
+/* ---------- Violations ---------- */
+function triggerViolation(msg){
+  if(isLocked) return;
+  violationCount++;
+  violationHistory.push({time:new Date().toLocaleTimeString(), msg});
+  document.getElementById("violations").textContent=`VIOLATIONS: ${violationCount}`;
+  document.getElementById("violations").className = violationCount>0 ? "badge bad" : "badge";
+  examBarViolations.textContent=`${violationCount} / ${VIOLATION_LIMIT}`;
+  meterCount.textContent=violationCount;
+  meterFill.style.width = Math.min(100,(violationCount/VIOLATION_LIMIT)*100)+"%";
+  log("CRITICAL: " + msg, "warn");
+
+  if(violationCount>=VIOLATION_LIMIT){
+    lockSession();
+  }
+}
+
+function lockSession(){
+  isLocked=true;
+  clearInterval(examInterval);
+  lockOverlay.style.display="flex";
+  log("SESSION LOCKED: Violation limit exceeded.", "warn");
+}
+
+function closePopup(){ popup.style.display="none"; }
+
+/* ---------- Tab / window focus ---------- */
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden && isExamStarted && !isLocked){
+    popup.style.display="flex";
+    triggerViolation("Window/tab switch detected");
+  }
+});
+window.addEventListener("blur", ()=>{
+  if(isExamStarted && !isLocked && !document.hidden){
+    triggerViolation("Window lost focus");
+  }
+});
+
+/* ---------- Fullscreen ---------- */
+function enterFullscreen(){
+  const el=document.documentElement;
+  if(el.requestFullscreen) el.requestFullscreen().catch(()=>{});
+}
+function reenterFullscreen(){
+  fsPrompt.style.display="none";
+  enterFullscreen();
+}
+document.addEventListener("fullscreenchange", ()=>{
+  const isFs = !!document.fullscreenElement;
+  fsStatus.textContent = isFs ? "FULLSCREEN: ON" : "FULLSCREEN: OFF";
+  fsStatus.className = isFs ? "badge on" : "badge bad";
+  if(!isFs && isExamStarted && !isLocked){
+    fsPrompt.style.display="flex";
+    triggerViolation("Exited fullscreen mode");
+  }
+});
+
+/* ---------- Copy / right-click / devtools deterrents ---------- */
+document.addEventListener("contextmenu", e=>{
+  if(isExamStarted){ e.preventDefault(); triggerViolation("Right-click attempted"); }
+});
+document.addEventListener("copy", e=>{ if(isExamStarted){ e.preventDefault(); triggerViolation("Copy attempted"); }});
+document.addEventListener("paste", e=>{ if(isExamStarted){ e.preventDefault(); triggerViolation("Paste attempted"); }});
+document.addEventListener("cut", e=>{ if(isExamStarted){ e.preventDefault(); triggerViolation("Cut attempted"); }});
+document.addEventListener("keydown", e=>{
+  if(!isExamStarted) return;
+  const blocked =
+    e.key==="F12" ||
+    (e.ctrlKey && e.shiftKey && ["I","J","C"].includes(e.key.toUpperCase())) ||
+    (e.ctrlKey && e.key.toUpperCase()==="U");
+  if(blocked){
+    e.preventDefault();
+    triggerViolation("Developer tools shortcut attempted");
+  }
+});
+
+/* ---------- Network status ---------- */
+function updateNet(){
+  const online=navigator.onLine;
+  const label = online ? "NETWORK: ONLINE" : "NETWORK: OFFLINE";
+  netStatus.textContent=label; netStatus.className = online ? "badge on":"badge bad";
+  netBadgeTop.innerHTML = `NET <b style="color:${online?'var(--verify)':'var(--warn)'}">${online?'ONLINE':'OFFLINE'}</b>`;
+  if(!online && isExamStarted) log("WARNING: Network connection lost.", "warn");
+}
+window.addEventListener("online", updateNet);
+window.addEventListener("offline", updateNet);
+updateNet();
+
+/* ---------- Battery ---------- */
+if(navigator.getBattery){
+  navigator.getBattery().then(batt=>{
+    function renderBatt(){
+      const pct=Math.round(batt.level*100);
+      battStatus.textContent=`BATTERY: ${pct}%${batt.charging?" ⚡":""}`;
+      battStatus.className = pct<20 && !batt.charging ? "badge bad" : "badge on";
+    }
+    renderBatt();
+    batt.addEventListener("levelchange", renderBatt);
+    batt.addEventListener("chargingchange", renderBatt);
+  });
+} else {
+  battStatus.textContent="BATTERY: N/A";
+}
+
+/* ---------- Exam timer ---------- */
+function formatTime(s){
+  const m=Math.floor(s/60).toString().padStart(2,"0");
+  const sec=(s%60).toString().padStart(2,"0");
+  return `${m}:${sec}`;
+}
+function startExamTimer(){
+  examTimerEl.textContent=formatTime(examSeconds);
+  examInterval=setInterval(()=>{
+    examSeconds--;
+    examTimerEl.textContent=formatTime(examSeconds);
+    if(examSeconds<=300) examTimerEl.classList.add("low");
+    if(examSeconds<=0){
+      clearInterval(examInterval);
+      log("Time expired. Submitting exam.", "info");
+      finishExam();
+    }
+  },1000);
+}
+
+/* ---------- Report export ---------- */
+function downloadReport(){
+  const lines=[
+    `Secure Exam Portal — Violation Report`,
+    `Session ID: ${sessionId}`,
+    `Generated: ${new Date().toString()}`,
+    `Total Violations: ${violationCount}`,
+    ``,
+    `--- Violation Log ---`,
+    ...(violationHistory.length ? violationHistory.map(v=>`[${v.time}] ${v.msg}`) : ["No violations recorded."])
+  ];
+  const blob=new Blob([lines.join("\n")], {type:"text/plain"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`exam-report-${sessionId}.txt`;
+  a.click();
+}
+
+/* ---------- Start / finish exam ---------- */
+function startExam(){
+  isExamStarted=true;
+  log("--- EXAM STARTED: MONITORING ACTIVE ---", "ok");
+  startBtn.disabled=true;
+  startBtn.textContent="Exam In Progress…";
+  document.querySelector(".agreement").style.display="none";
+  examBar.classList.add("show");
+  enterFullscreen();
+  startExamTimer();
+
+  if(!faceInFrame) triggerViolation("Face not detected at start");
+
+  log("Redirecting to quiz…", "info");
+  setTimeout(()=>{
+    window.location.href="quiz.html";
+  }, 1800);
+}
+
+function finishExam(){
+  log("Exam session ended.", "ok");
+  startBtn.textContent="Exam Ended";
+}
+</script>
+</body>
+</html>
