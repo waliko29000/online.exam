@@ -259,6 +259,7 @@ body{-webkit-touch-callout:none;}
 <div class="topbar">
   <div class="brand"><span class="dot"></span> SECURE EXAM SYSTEM</div>
   <div class="meta mono">
+    <span>CANDIDATE <b id="candidateReg">—</b></span>
     <span>SESSION <b id="sessionId">—</b></span>
     <span>TIME <b id="clock">—</b></span>
   </div>
@@ -350,6 +351,11 @@ body{-webkit-touch-callout:none;}
 const sessionId = sessionStorage.getItem("examSessionId") || Math.random().toString(36).substring(2,8).toUpperCase();
 document.getElementById("sessionId").textContent = sessionId;
 try{ sessionStorage.setItem("examSessionId", sessionId); }catch(e){}   // survives a reload
+// who is taking the exam (set by index.html); send them to log in first if missing
+let examUser=null;
+try{ examUser=JSON.parse(sessionStorage.getItem("examUser")||"null"); }catch(e){}
+if(!examUser || !examUser.reg){ window.location.replace("index.html"); }
+document.getElementById("candidateReg").textContent = (examUser && examUser.reg) ? examUser.reg : "—";
 let violationHistory = [];
 try{ violationHistory = JSON.parse(sessionStorage.getItem("examViolations") || "[]"); }catch(e){}
 let violationCount = violationHistory.length;
@@ -574,6 +580,7 @@ function suspendExam(reason, body){
 function downloadReport(){
   const lines=[
     `Secure Exam — Quiz Report`,
+    `Candidate: ${examUser && examUser.reg ? examUser.reg : "unknown"}`,
     `Session ID: ${sessionId}`,
     `Generated: ${new Date().toString()}`,
     `Total Violations: ${violationCount}`,
@@ -1136,7 +1143,7 @@ async function objLoop(){
   document.addEventListener("visibilitychange", ()=>panel.classList.toggle("shield", document.hidden));
 
   // faint watermark with the session ID so a leaked screenshot can be traced
-  const svg="<svg xmlns='http://www.w3.org/2000/svg' width='300' height='180'><text x='20' y='110' transform='rotate(-25 150 90)' font-family='Arial,sans-serif' font-size='17' font-weight='700' fill='#000'>SESSION "+sessionId+"</text></svg>";
+  const svg="<svg xmlns='http://www.w3.org/2000/svg' width='300' height='180'><text x='20' y='110' transform='rotate(-25 150 90)' font-family='Arial,sans-serif' font-size='17' font-weight='700' fill='#000'>"+((examUser&&examUser.reg)?String(examUser.reg).replace(/[^\w\-\/. ]/g,"").slice(0,24)+" · ":"")+"SESSION "+sessionId+"</text></svg>";
   const wm=document.createElement("div");
   wm.id="watermark";
   wm.style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
