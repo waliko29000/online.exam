@@ -46,7 +46,7 @@ body{
 
 .intro{max-width:480px;width:100%;margin:0 auto;padding:14px max(18px,env(safe-area-inset-right)) 50px max(18px,env(safe-area-inset-left));color:#fff}
 .intro h1{font-family:var(--head);font-weight:700;font-size:clamp(1.4rem,5.5vw,1.8rem);line-height:1.12;letter-spacing:-.02em}
-.id-line{margin-top:8px;font-family:'JetBrains Mono',monospace;font-size:.74rem;color:#cfe3fb;letter-spacing:.02em}
+.id-line{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-family:'JetBrains Mono',monospace;font-size:.74rem;color:#cfe3fb;letter-spacing:.02em}
 .id-line b{color:#fff;font-weight:500}
 
 /* ===== White card (rounded top, overlapping the header) ===== */
@@ -77,12 +77,6 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
 .agree-err{display:none;margin:0 0 4px;font-size:.84rem;color:var(--err);font-weight:600}
 .agree-err.show{display:block}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-
-/* Privacy + phone notes */
-.privacy{background:var(--panel-2);border:1px solid var(--line);border-left:4px solid var(--verify);border-radius:12px;padding:12px 14px;margin-bottom:14px}
-.privacy p{font-size:.84rem;color:var(--ink);line-height:1.5}
-.privacy p+p{margin-top:8px}
-.privacy b{color:var(--brand)}
 
 .btn{
   width:100%;min-height:48px;border:0;border-radius:999px;background:var(--brand);color:#fff;
@@ -143,7 +137,7 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
 
 <div class="intro">
   <h1>Before you begin.</h1>
-  <div class="id-line">Candidate <b id="candidateReg">—</b> · Session <b id="sessionId">—</b></div>
+  <div class="id-line"><span>Candidate <b id="candidateReg">—</b></span><span>Session <b class="sid">—</b></span></div>
 </div>
 
 <main class="sheet">
@@ -170,10 +164,6 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
       </div>
     </div>
 
-    <div class="privacy">
-      <p><b>🔒 Camera &amp; microphone privacy.</b> Your camera and microphone are used only to verify your identity and monitor this exam session.</p>
-      <p><b>📱 Taking the exam on a phone?</b> That's allowed, but some monitoring features may be limited or unavailable on phones, especially iPhone and Safari. For the most reliable experience, use a laptop or desktop with Chrome.</p>
-    </div>
 
     <div class="agreement" id="agreement">
       <input type="checkbox" id="agree" aria-required="true">
@@ -203,7 +193,7 @@ const netEl=document.getElementById("net");
 
 /* ---------- Session + candidate ---------- */
 let sessionId=Math.random().toString(36).substring(2,8).toUpperCase();
-document.getElementById("sessionId").textContent=sessionId;
+document.querySelectorAll(".sid").forEach(el=>{ el.textContent=sessionId; });
 
 // same session ID is shared with quiz.html, and violations start fresh
 try{
