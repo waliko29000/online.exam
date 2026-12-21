@@ -128,6 +128,12 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
 @keyframes loaderFill{to{width:100%}}
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.loader-fill{width:100%}}
+/* ===== Friendlier header ===== */
+.top .time{margin-left:auto}
+.intro{padding-top:18px}
+.id-line{flex-direction:column;gap:4px;margin-top:0;padding:10px 14px;background:rgba(255,255,255,.12);border-radius:12px;font-family:var(--body);font-size:.84rem}
+.id-line span{display:flex;justify-content:space-between;gap:12px}
+.id-line b{font-weight:600;overflow-wrap:anywhere;text-align:right}
 </style>
 </head>
 <body>
@@ -137,31 +143,30 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
 </div>
 
 <div class="intro">
-  <h1>Before you begin.</h1>
   <div class="id-line"><span>Candidate <b id="candidateReg">—</b></span><span>Session <b class="sid">—</b></span></div>
 </div>
 
 <main class="sheet">
   <div class="panel">
-    <h2>Exam rules</h2>
-    <p class="sub">Read these carefully. Your identity will be verified with your camera and microphone on the next page.</p>
+    <h2>Welcome! A few simple rules</h2>
+    <p class="sub">Take a moment to read them. Next, we’ll check it’s you using your camera and microphone.</p>
 
     <div class="rules">
       <div class="rule">
         <span class="icon">👁️</span>
-        <div><h4>Stay Visible</h4><p>Remain centered in frame. Looking away or leaving the camera triggers a violation.</p></div>
+        <div><h4>Stay Visible</h4><p>Keep your face in the middle of the camera. Looking away or leaving counts as a violation.</p></div>
       </div>
       <div class="rule">
         <span class="icon">🚫</span>
-        <div><h4>One Device Only</h4><p>Use only the device you are taking the exam on. No second phone, tablet, notes, or other aids.</p></div>
+        <div><h4>One Device Only</h4><p>Please put away other phones, tablets and notes.</p></div>
       </div>
       <div class="rule">
         <span class="icon">🪟</span>
-        <div><h4>Single Window</h4><p>Switching tabs or apps flags your account automatically.</p></div>
+        <div><h4>Single Window</h4><p>Stay on this page. Switching tabs or apps is flagged automatically.</p></div>
       </div>
       <div class="rule">
         <span class="icon">🧍</span>
-        <div><h4>Solo Environment</h4><p>No other person may be visible or audible. Your microphone listens for background noise and voices.</p></div>
+        <div><h4>Solo Environment</h4><p>Find a quiet place on your own. The microphone listens for voices and noise.</p></div>
       </div>
     </div>
 
@@ -172,9 +177,9 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
       <input type="checkbox" id="agree" aria-required="true">
       <label for="agree"><b>I confirm I am alone,</b> my device meets the requirements above, and I understand that violations are logged and may result in disqualification.<span class="req" aria-hidden="true"> *</span></label>
     </div>
-    <p class="agree-err" id="agreeErr" role="alert">Please tick this box to confirm before you start.</p>
+    <p class="agree-err" id="agreeErr" role="alert">Please tick the box above, then press Start.</p>
 
-    <button class="btn" id="startBtn" type="button" onclick="startExam()">Start Examination</button>
+    <button class="btn" id="startBtn" type="button" onclick="startExam()">Start my exam</button>
     <p class="note" id="hint">When you press Start, your browser will ask to use the camera and microphone. Please tap Allow.</p>
   </div>
 </main>
@@ -303,7 +308,7 @@ window.addEventListener("pageshow", e=>{
   if(e.persisted){
     document.getElementById("startLoader").classList.remove("show");
     starting=false;
-    startBtn.textContent="Start Examination";
+    startBtn.textContent="Start my exam";
     startBtn.disabled=false;
   }
 });
