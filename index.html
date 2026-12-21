@@ -19,10 +19,12 @@
   --verify-dim:rgba(25,118,210,.08);
   --warn:#d3313f;
   --warn-dim:rgba(211,49,63,.08);
+  --info:#1976d2;
   --radius:14px;
 }
 *{box-sizing:border-box;}
 html,body{margin:0;padding:0;}
+html{-webkit-text-size-adjust:100%;}
 body{
   background:
     radial-gradient(1100px 600px at 15% -10%, #e4eefb 0%, transparent 60%),
@@ -31,32 +33,57 @@ body{
   color:var(--text);
   font-family:'Inter',sans-serif;
   min-height:100vh;min-height:100dvh;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
-  -webkit-text-size-adjust:100%;
+  padding:max(22px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  overflow-x:hidden;
 }
 .mono{font-family:'JetBrains Mono',monospace;}
 
-.brand{
-  display:flex;align-items:center;gap:8px;margin-bottom:18px;
-  font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--text);
+/* ===== Topbar (same as the other pages) ===== */
+.topbar{
+  max-width:980px;margin:0 auto 14px;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 18px;
+  padding:10px 16px;background:var(--panel);border:1px solid var(--border);
+  border-radius:10px;font-size:12px;color:var(--muted);
 }
-.brand .dot{width:8px;height:8px;border-radius:50%;background:var(--verify);box-shadow:0 0 8px var(--verify);animation:pulse-dot 1.8s infinite;}
+.topbar .brand{display:flex;align-items:center;gap:8px;color:var(--text);font-weight:600;letter-spacing:.02em;}
+.topbar .dot{width:7px;height:7px;border-radius:50%;background:var(--verify);box-shadow:0 0 8px var(--verify);animation:pulse-dot 1.8s infinite;}
 @keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.35}}
+.topbar .meta{display:flex;gap:18px;flex-wrap:wrap;}
+.topbar .meta span b{color:var(--text);font-weight:500;}
 
-.card{
-  width:100%;max-width:400px;background:var(--panel);border:1px solid var(--border);
-  border-radius:18px;padding:30px 26px;box-shadow:0 20px 60px rgba(15,37,71,.10);
+.container{max-width:980px;margin:auto;}
+
+/* ===== Hero ===== */
+.hero{text-align:center;padding:14px 10px 0;}
+.hero .eyebrow{
+  display:inline-flex;align-items:center;gap:6px;font-size:11px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--info);background:rgba(76,141,255,.1);
+  border:1px solid rgba(76,141,255,.3);padding:5px 12px;border-radius:20px;margin-bottom:10px;
 }
-.card h1{margin:0 0 6px;font-family:'Space Grotesk',sans-serif;font-size:24px;}
-.card .sub{margin:0 0 22px;font-size:13.5px;color:var(--muted);line-height:1.5;}
+.hero h1{font-size:clamp(26px,3.6vw,36px);margin:0 0 6px;font-weight:700;letter-spacing:-.01em;}
+.hero p{color:var(--muted);max-width:540px;margin:0 auto;font-size:14px;line-height:1.55;}
+.facts{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:12px;}
+.fact{
+  padding:5px 12px;border-radius:20px;background:var(--verify-dim);border:1px solid rgba(25,118,210,.25);
+  color:var(--verify);font-size:12px;font-weight:600;
+}
 
-.field{margin-bottom:16px;}
-.field label{display:block;margin-bottom:6px;font-size:12px;font-weight:600;color:var(--text);letter-spacing:.02em;}
+/* ===== Layout: login + rule cards ===== */
+.grid{display:grid;grid-template-columns:400px 1fr;gap:18px;margin-top:20px;align-items:start;}
+
+.panel{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:20px;
+}
+.panel-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.panel-title h3{margin:0;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;}
+.panel-title .sub{font-size:11.5px;color:var(--muted);}
+
+.field{margin-bottom:12px;}
+.field label{display:block;margin-bottom:5px;font-size:12px;font-weight:600;color:var(--text);letter-spacing:.02em;}
 .input-wrap{position:relative;}
 input[type=text],input[type=password]{
-  width:100%;padding:13px 14px;border:1px solid var(--border);border-radius:10px;background:var(--panel-2);
-  color:var(--text);font-family:'Inter',sans-serif;font-size:16px;   /* 16px stops iOS zooming in */
+  width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--panel-2);
+  color:var(--text);font-family:'Inter',sans-serif;font-size:16px;   /* 16px stops iPhones zooming in */
   outline:none;transition:border-color .15s, box-shadow .15s, background .15s;
 }
 input:focus{border-color:var(--verify);background:#fff;box-shadow:0 0 0 3px var(--verify-dim);}
@@ -67,70 +94,180 @@ input.invalid{border-color:var(--warn);background:var(--warn-dim);}
   padding:7px 10px;border:none;border-radius:8px;background:transparent;color:var(--verify);
   font-size:12px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;
 }
+.error{margin:0;font-size:12.5px;color:var(--warn);font-weight:500;min-height:0;}
+.error:not(:empty){margin:0 0 10px;}
 
-.error{min-height:20px;margin:0 0 12px;font-size:12.5px;color:var(--warn);font-weight:500;}
-
-.submit{
+.btn-primary{
   width:100%;display:flex;align-items:center;justify-content:center;gap:10px;
-  padding:14px 20px;border:none;border-radius:10px;background:var(--verify);color:#fff;
-  font-size:15px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;min-height:50px;
+  padding:13px 20px;border:none;border-radius:10px;background:var(--verify);color:#fff;
+  font-size:15px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;min-height:48px;margin-top:4px;
   touch-action:manipulation;-webkit-tap-highlight-color:transparent;
 }
-.submit:disabled{background:#c7d4e6;color:#8ba0be;cursor:not-allowed;}
+.btn-primary:disabled{background:#c7d4e6;color:#8ba0be;cursor:not-allowed;}
 .spinner{
   width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;
   animation:spin .8s linear infinite;display:none;
 }
-.submit.loading .spinner{display:inline-block;}
+.btn-primary.loading .spinner{display:inline-block;}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 .note{
-  margin-top:18px;padding:11px 13px;border-radius:10px;background:var(--panel-2);border:1px dashed var(--border);
-  font-size:12px;color:var(--muted);line-height:1.5;text-align:center;
+  margin-top:14px;padding:9px 12px;border-radius:10px;background:var(--panel-2);border:1px dashed var(--border);
+  font-size:11.5px;color:var(--muted);line-height:1.5;text-align:center;
 }
-.foot{margin-top:18px;font-size:11.5px;color:var(--muted);text-align:center;max-width:400px;line-height:1.5;}
+
+/* ===== Rule cards (same look as the main page) ===== */
+.protocol-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.protocol-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 14px;transition:border-color .2s;
+}
+.protocol-card:hover{border-color:var(--verify);}
+.protocol-card .icon{font-size:20px;margin-bottom:8px;display:block;}
+.protocol-card h4{margin:0 0 6px;font-size:13.5px;font-weight:600;}
+.protocol-card p{margin:0;font-size:12px;color:var(--muted);line-height:1.5;}
+
+.foot{margin:16px 0 0;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.6;}
+
+/* ===== Signing-in loader ===== */
+#signLoader{
+  display:none;position:fixed;inset:0;z-index:1200;align-items:center;justify-content:center;padding:20px;
+  background:rgba(238,244,252,.94);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+#signLoader.show{display:flex;animation:loaderFade .25s ease-out;}
+@keyframes loaderFade{from{opacity:0}to{opacity:1}}
+.loader-box{
+  width:100%;max-width:360px;text-align:center;background:var(--panel);border:1px solid var(--border);
+  border-radius:18px;padding:32px 24px;box-shadow:0 20px 60px rgba(15,37,71,.18);
+}
+.loader-spinner{
+  width:54px;height:54px;margin:0 auto 18px;border-radius:50%;
+  border:5px solid rgba(25,118,210,.15);border-top-color:var(--verify);animation:spin .9s linear infinite;
+}
+.loader-box h3{margin:0 0 6px;font-size:19px;}
+.loader-box p{margin:0 0 20px;font-size:13.5px;color:var(--muted);min-height:20px;}
+.loader-track{height:6px;border-radius:4px;background:var(--panel-2);border:1px solid var(--border);overflow:hidden;}
+.loader-fill{height:100%;width:0;background:var(--verify);border-radius:4px;}
+#signLoader.show .loader-fill{animation:loaderFill 2.1s ease-in-out forwards;}
+@keyframes loaderFill{to{width:100%}}
+
+/* ===== Responsive ===== */
+@media(max-width:900px){
+  .grid{grid-template-columns:1fr;max-width:520px;margin-left:auto;margin-right:auto;}
+}
+@media(max-width:420px){
+  .protocol-grid{grid-template-columns:1fr;}
+  .panel{padding:18px 16px;}
+}
+@media(max-height:700px) and (min-width:901px){      /* short laptop screens: keep everything on one screen */
+  body{padding-top:14px;}
+  .topbar{margin-bottom:8px;}
+  .hero{padding-top:6px;}
+  .hero p{display:none;}
+  .facts{margin-top:8px;}
+  .grid{margin-top:14px;}
+}
+@media(prefers-reduced-motion:reduce){ .topbar .dot{animation:none;} }
 </style>
 </head>
 
 <body>
 
-<div class="brand"><span class="dot"></span> SECURE EXAM SYSTEM</div>
+<div class="topbar">
+  <div class="brand"><span class="dot"></span> SECURE EXAM SYSTEM</div>
+  <div class="meta mono">
+    <span>TIME <b id="clock">—</b></span>
+    <span>NET <b id="net" style="color:var(--verify)">ONLINE</b></span>
+  </div>
+</div>
 
-<main class="card">
-  <h1>Candidate Login</h1>
-  <p class="sub">Sign in with your registration number to begin the camera check and examination.</p>
+<div class="container">
 
-  <form id="loginForm" novalidate>
-    <div class="field">
-      <label for="reg">Registration number</label>
-      <input id="reg" name="username" type="text" autocomplete="username" autocapitalize="characters"
-             spellcheck="false" placeholder="e.g. SC211/0001/2023" required>
+  <div class="hero">
+    <div class="eyebrow">🛡️ Proctoring Active</div>
+    <h1>Secure Examination Portal</h1>
+    <p>Sign in with your registration number to begin the camera check and examination.</p>
+    <div class="facts">
+      <span class="fact">⏱ 10 minutes</span>
+      <span class="fact">📝 10 questions</span>
+      <span class="fact">🎯 10 marks</span>
     </div>
+  </div>
 
-    <div class="field">
-      <label for="pass">Password</label>
-      <div class="input-wrap has-toggle">
-        <input id="pass" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
-        <button type="button" class="toggle" id="toggle" aria-label="Show password">Show</button>
+  <div class="grid">
+
+    <main class="panel">
+      <div class="panel-title">
+        <h3>🔐 Candidate Login</h3>
+        <span class="sub">Step 1 of 3</span>
       </div>
-    </div>
 
-    <p class="error" id="error" role="alert" aria-live="polite"></p>
+      <form id="loginForm" novalidate>
+        <div class="field">
+          <label for="reg">Registration number</label>
+          <input id="reg" name="username" type="text" autocomplete="username" autocapitalize="characters"
+                 spellcheck="false" placeholder="e.g. SC211/0001/2023" required>
+        </div>
 
-    <button class="submit" id="submit" type="submit">
-      <span class="spinner"></span><span id="submitLabel">Sign in</span>
-    </button>
-  </form>
+        <div class="field">
+          <label for="pass">Password</label>
+          <div class="input-wrap has-toggle">
+            <input id="pass" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+            <button type="button" class="toggle" id="toggle" aria-label="Show password">Show</button>
+          </div>
+        </div>
 
-  <div class="note">Demo mode: any registration number and password are accepted for now.</div>
-</main>
+        <p class="error" id="error" role="alert" aria-live="polite"></p>
 
-<p class="foot">Your camera and microphone will be used during the examination. Violations are recorded against your registration number.</p>
+        <button class="btn-primary" id="submit" type="submit">
+          <span class="spinner"></span><span id="submitLabel">Sign in</span>
+        </button>
+      </form>
+
+      <div class="note">Demo mode: any registration number and password are accepted for now.</div>
+    </main>
+
+    <section class="protocol-grid" aria-label="Exam protocol">
+      <div class="protocol-card">
+        <span class="icon">👁️</span>
+        <h4>Stay Visible</h4>
+        <p>Remain centered in frame. Looking away or leaving the camera triggers a violation.</p>
+      </div>
+      <div class="protocol-card">
+        <span class="icon">🚫</span>
+        <h4>No Devices</h4>
+        <p>Phones, tablets, headphones and external aids are strictly forbidden during the session.</p>
+      </div>
+      <div class="protocol-card">
+        <span class="icon">🪟</span>
+        <h4>Single Window</h4>
+        <p>Switching tabs or apps flags your account automatically. Copying and screenshots are blocked.</p>
+      </div>
+      <div class="protocol-card">
+        <span class="icon">🧍</span>
+        <h4>Solo Environment</h4>
+        <p>No other person may be visible or audible in your surroundings.</p>
+      </div>
+    </section>
+
+  </div>
+
+  <p class="foot">Your camera and microphone will be used during the examination. Every violation is recorded against your registration number. Good luck! 🍀</p>
+</div>
+
+<!-- Shown the moment someone signs in -->
+<div id="signLoader" role="status" aria-live="polite">
+  <div class="loader-box">
+    <div class="loader-spinner"></div>
+    <h3>Signing you in</h3>
+    <p id="loaderMsg">Checking your details…</p>
+    <div class="loader-track"><div class="loader-fill"></div></div>
+  </div>
+</div>
 
 <script>
 /* =====================================================================
    LOGIN
-   ---------------------------------------------------------------------
    authenticate() is the ONLY place that decides who may sign in.
    Right now it accepts anything that isn't empty. When you add a real
    backend later (Firebase, Supabase, your own API…), replace the body
@@ -140,7 +277,7 @@ async function authenticate(reg, password){
   // TODO: replace with a real check, e.g.
   //   const res = await fetch("/api/login", { method:"POST", body: JSON.stringify({reg, password}) });
   //   return await res.json();   // -> { ok:true, name:"…" } or { ok:false, message:"…" }
-  await new Promise(r=>setTimeout(r, 600));          // tiny delay so the loading state is visible
+  await new Promise(r=>setTimeout(r, 500));
   return { ok:true, name:null };
 }
 
@@ -151,13 +288,25 @@ const errorEl=document.getElementById("error");
 const submitBtn=document.getElementById("submit");
 const submitLabel=document.getElementById("submitLabel");
 const toggleBtn=document.getElementById("toggle");
+const loader=document.getElementById("signLoader");
+const loaderMsg=document.getElementById("loaderMsg");
+
+// clock + connection badge (same style as the other pages)
+function tickClock(){ document.getElementById("clock").textContent=new Date().toLocaleTimeString(); }
+tickClock(); setInterval(tickClock,1000);
+function updateNet(){
+  const n=document.getElementById("net");
+  n.textContent=navigator.onLine?"ONLINE":"OFFLINE";
+  n.style.color=navigator.onLine?"var(--verify)":"var(--warn)";
+}
+window.addEventListener("online",updateNet); window.addEventListener("offline",updateNet); updateNet();
 
 // Show / hide password
 toggleBtn.addEventListener("click", ()=>{
-  const show = passInput.type==="password";
-  passInput.type = show ? "text" : "password";
-  toggleBtn.textContent = show ? "Hide" : "Show";
-  toggleBtn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  const show=passInput.type==="password";
+  passInput.type=show?"text":"password";
+  toggleBtn.textContent=show?"Hide":"Show";
+  toggleBtn.setAttribute("aria-label", show?"Hide password":"Show password");
 });
 
 // Pre-fill the registration number if they just came back to this page
@@ -171,6 +320,17 @@ function setError(msg, ...badInputs){
   [regInput,passInput].forEach(i=>i.classList.toggle("invalid", badInputs.includes(i)));
 }
 [regInput,passInput].forEach(i=>i.addEventListener("input", ()=>setError("")));
+
+function resetButton(){
+  submitBtn.disabled=false; submitBtn.classList.remove("loading"); submitLabel.textContent="Sign in";
+}
+
+function showSignLoader(){
+  loader.classList.add("show");
+  const steps=[[0,"Credentials accepted ✓"],[700,"Preparing your camera check…"],[1400,"Redirecting you now…"]];
+  steps.forEach(([t,text])=>setTimeout(()=>{ loaderMsg.textContent=text; },t));
+  const pf=document.createElement("link"); pf.rel="prefetch"; pf.href="main-page.html"; document.head.appendChild(pf);  // warm up next page
+}
 
 form.addEventListener("submit", async (e)=>{
   e.preventDefault();
@@ -187,7 +347,7 @@ form.addEventListener("submit", async (e)=>{
     const result=await authenticate(reg, pass);
     if(!result || !result.ok){
       setError((result && result.message) || "Incorrect registration number or password.", regInput, passInput);
-      submitBtn.disabled=false; submitBtn.classList.remove("loading"); submitLabel.textContent="Sign in";
+      resetButton();
       return;
     }
     // Start a fresh exam session. The password is never stored.
@@ -197,15 +357,20 @@ form.addEventListener("submit", async (e)=>{
       sessionStorage.setItem("examUser", JSON.stringify({ reg, name:result.name||null, loginAt:new Date().toISOString() }));
     }catch(err){
       setError("Your browser is blocking storage (private mode?). Allow it and try again.");
-      submitBtn.disabled=false; submitBtn.classList.remove("loading"); submitLabel.textContent="Sign in";
+      resetButton();
       return;
     }
-    submitLabel.textContent="Welcome — loading…";
-    window.location.href="main-page.html";
+    showSignLoader();                                    // tell the user we're redirecting
+    setTimeout(()=>{ window.location.href="main-page.html"; }, 2100);
   }catch(err){
     setError("Couldn't sign you in. Check your connection and try again.");
-    submitBtn.disabled=false; submitBtn.classList.remove("loading"); submitLabel.textContent="Sign in";
+    resetButton();
   }
+});
+
+// If they come back with the Back button, don't leave the loader on screen
+window.addEventListener("pageshow", e=>{
+  if(e.persisted){ loader.classList.remove("show"); resetButton(); }
 });
 </script>
 </body>
