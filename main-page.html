@@ -253,6 +253,32 @@ canvas{width:100%;height:100%;}                 /* overlay scales with the video
   .protocol-grid{grid-template-columns:1fr;}
   .hero h1{font-size:26px;}
 }
+
+/* ===== Starting-exam loader ===== */
+#startLoader{
+  display:none;position:fixed;inset:0;z-index:1200;align-items:center;justify-content:center;padding:20px;
+  background:rgba(238,244,252,.94);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+#startLoader.show{display:flex;animation:loaderFade .25s ease-out;}
+@keyframes loaderFade{from{opacity:0}to{opacity:1}}
+.loader-box{
+  width:100%;max-width:360px;text-align:center;background:var(--panel);border:1px solid var(--border);
+  border-radius:18px;padding:32px 24px;box-shadow:0 20px 60px rgba(15,37,71,.18);
+}
+.loader-spinner{
+  width:54px;height:54px;margin:0 auto 18px;border-radius:50%;
+  border:5px solid var(--verify-dim);border-top-color:var(--verify);animation:loaderSpin .9s linear infinite;
+}
+@keyframes loaderSpin{to{transform:rotate(360deg)}}
+.loader-box h3{margin:0 0 6px;font-size:19px;}
+.loader-box p{margin:0 0 20px;font-size:13.5px;color:var(--muted);min-height:20px;transition:opacity .2s;}
+.loader-track{height:6px;border-radius:4px;background:var(--panel-2);border:1px solid var(--border);overflow:hidden;}
+.loader-fill{height:100%;width:0;background:var(--verify);border-radius:4px;}
+#startLoader.show .loader-fill{animation:loaderFill 2.2s ease-in-out forwards;}
+@keyframes loaderFill{to{width:100%}}
+@media(prefers-reduced-motion:reduce){
+  .loader-spinner{animation-duration:2.5s;}
+}
 </style>
 </head>
 
@@ -394,8 +420,17 @@ canvas{width:100%;height:100%;}                 /* overlay scales with the video
   </div>
 
   <div class="actions">
-    <button id="startBtn" class="btn-primary" onclick="startExam()" disabled>Face Verification Required</button>
+    <button id="startBtn" class="btn-primary" onclick="startExam()" disabled>▶ Start Examination</button>
     <button class="btn-ghost" onclick="downloadReport()">Export Log</button>
+  </div>
+</div>
+
+<div id="startLoader" role="status" aria-live="polite">
+  <div class="loader-box">
+    <div class="loader-spinner"></div>
+    <h3>Starting your exam</h3>
+    <p id="loaderMsg">Identity verified ✓</p>
+    <div class="loader-track"><div class="loader-fill"></div></div>
   </div>
 </div>
 
@@ -444,6 +479,11 @@ let examInterval=null;
 let sessionId = Math.random().toString(36).substring(2,8).toUpperCase();
 
 sessionIdEl.textContent = sessionId;
+// share this session with quiz.html (same ID, and violations carry over)
+try{
+  sessionStorage.setItem("examSessionId", sessionId);
+  sessionStorage.setItem("examViolations", "[]");
+}catch(e){}
 
 /* ---------- Clock ---------- */
 function tickClock(){
@@ -461,65 +501,112 @@ function log(msg, type="sys"){
   logBox.scrollTop=logBox.scrollHeight;
 }
 
-/* ---------- Camera + mic ---------- */
-async function requestCamera(){
-  try{
-    const stream=await navigator.mediaDevices.getUserMedia({
-      video:{ width:{ideal:640}, height:{ideal:480}, facingMode:"user" },
-      audio:true
-    });
-    video.srcObject=stream;
-    camPlaceholder.style.display="none";
-    verifyBadge.style.display="flex";
-    camStatus.textContent="CAM: ONLINE"; camStatus.className="badge on";
-    log("Camera stream acquired.", "ok");
-
-    setupMic(stream);
-    await loadModels();
-  }catch(err){
-    log("CRITICAL: Camera/mic blocked — " + err.message, "warn");
-    camStatus.textContent="CAM: DENIED"; camStatus.className="badge bad";
+/* ---------- Device + camera helpers ---------- */
+const IS_MOBILE=/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (navigator.maxTouchPoints>1 && Math.min(screen.width,screen.height)<900);
+const IN_APP_BROWSER=/FBAN|FBAV|Instagram|MicroMessenger|Snapchat|TikTok|Telegram|Line\/|; wv\)/i.test(navigator.userAgent);
+const MODEL_URLS=[
+  'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/',          // fast CDN, same version as the script
+  'https://raw.githubusercontent.com/vladmandic/face-api/master/model/' // fallback
+];
+let faceModelPromise=null;
+function preloadFaceModel(){
+  if(!faceModelPromise){
+    faceModelPromise=(async()=>{
+      let lastErr;
+      for(const url of MODEL_URLS){
+        try{ await faceapi.nets.tinyFaceDetector.loadFromUri(url); return; }
+        catch(e){ lastErr=e; }
+      }
+      faceModelPromise=null;
+      throw lastErr;
+    })();
   }
+  return faceModelPromise;
+}
+// Start downloading the face model right away, so scanning is quick once the camera is allowed
+window.addEventListener("DOMContentLoaded", ()=>{ preloadFaceModel().catch(()=>{}); });
+
+function explainMediaError(err, what){
+  const n=(err&&err.name)||"";
+  const w=what.toLowerCase();
+  if(!window.isSecureContext) return "This page isn't opened over https://, so the browser blocks the "+w+". Open the https:// link.";
+  if(IN_APP_BROWSER) return "You're inside an app's built-in browser (WhatsApp, Instagram, etc.), which blocks the "+w+". Tap the ⋮ / share icon and choose “Open in Chrome” or “Open in Safari”.";
+  if(n==="NotAllowedError"||n==="PermissionDeniedError") return what+" access is blocked for this site. Tap the 🔒 / ⓘ icon next to the address bar → Permissions, set Camera and Microphone to Allow, then reload. (iPhone: Settings → Safari → Camera / Microphone → Allow.)";
+  if(n==="NotFoundError"||n==="DevicesNotFoundError") return "No "+w+" was found on this device.";
+  if(n==="NotReadableError"||n==="TrackStartError") return "Your "+w+" is being used by another app or tab. Close it and try again.";
+  return what+" error: "+((err&&err.message)||n||"unknown");
+}
+
+// Ask for camera + mic. If that fails, retry camera alone so a mic problem never blocks the camera.
+async function acquireMedia(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    const e=new Error("This browser can't access the camera"); e.name="NotSupportedError"; throw e;
+  }
+  const vc={ width:{ideal:640}, height:{ideal:480}, facingMode:"user" };
+  try{
+    return { stream: await navigator.mediaDevices.getUserMedia({ video:vc, audio:true }), micError:null };
+  }catch(e1){
+    const stream=await navigator.mediaDevices.getUserMedia({ video:vc });
+    return { stream, micError:e1 };
+  }
+}
+
+/* ---------- Start button state ---------- */
+function updateStartButton(){
+  if(isExamStarted) return;
+  startBtn.textContent="▶ Start Examination";           // label never changes
+  startBtn.disabled=!(faceInFrame && agree.checked);    // clickable once face is verified and box is ticked
+}
+agree.addEventListener("change", updateStartButton);   // react instantly when the box is ticked
+
+/* ---------- Camera + mic ---------- */
+let requestingCamera=false;
+async function requestCamera(){
+  if(requestingCamera) return;
+  requestingCamera=true;
+  const hintSpan=camPlaceholder.querySelector("span:last-child");
+  let media;
+  try{
+    media=await acquireMedia();
+  }catch(err){
+    requestingCamera=false;
+    camStatus.textContent="CAM: DENIED"; camStatus.className="badge bad";
+    log("CRITICAL: Camera blocked — "+(err.name||"")+": "+(err.message||""), "warn");
+    log(explainMediaError(err,"Camera"), "warn");
+    if(hintSpan) hintSpan.textContent="Camera blocked — tap here to try again";
+    return;
+  }
+  const { stream, micError }=media;
+  video.srcObject=stream;
+  camPlaceholder.style.display="none";
+  verifyBadge.style.display="flex";
+  camStatus.textContent="CAM: ONLINE"; camStatus.className="badge on";
+  log("Camera stream acquired.", "ok");
+
+  if(micError){
+    micStatus.textContent="MIC: BLOCKED"; micStatus.className="badge bad";
+    log("Microphone unavailable. "+explainMediaError(micError,"Microphone"), "warn");
+  } else {
+    setupMic(stream);
+  }
+  await loadModels();
+  requestingCamera=false;
 }
 
 /* ---------- Face models ---------- */
 async function loadModels(){
   modelState.textContent="models: loading…";
-  const URL='https://raw.githubusercontent.com/vladmandic/face-api/master/model/';
-  await faceapi.nets.tinyFaceDetector.loadFromUri(URL);
+  try{
+    await preloadFaceModel();
+  }catch(e){
+    modelState.textContent="models: failed";
+    log("Face model failed to load — check your internet connection and reload. ("+((e&&e.message)||e)+")", "warn");
+    return;
+  }
   modelsLoaded=true;
   modelState.textContent="models: ready";
   log("Face verification module ready.", "ok");
   startMonitoring();
-  preloadPhoneDetector();
-}
-
-/* ---------- Preload phone detector (warms the browser cache so the quiz page starts fast) ---------- */
-let detectorReady=false;
-async function preloadPhoneDetector(){
-  const loadScript=src=>new Promise((res,rej)=>{
-    const el=document.createElement("script");
-    el.src=src; el.onload=res; el.onerror=()=>rej(new Error("could not download "+src));
-    document.head.appendChild(el);
-  });
-  const withTimeout=(p,ms,label)=>Promise.race([
-    p, new Promise((_,rej)=>setTimeout(()=>rej(new Error(label+" timed out")),ms))
-  ]);
-  setTimeout(()=>{ detectorReady=true; }, 10000);  // never hold the Start button more than 10s
-  try{
-    log("Preparing phone detector…", "info");
-    if(typeof tf==="undefined" || !tf.loadGraphModel){
-      await withTimeout(loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"), 40000, "TensorFlow download");
-    }
-    if(typeof cocoSsd==="undefined"){
-      await withTimeout(loadScript("https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"), 40000, "detector library download");
-    }
-    await withTimeout(cocoSsd.load({ base:"lite_mobilenet_v2" }), 90000, "model download");
-    log("Phone detector ready.", "ok");
-  }catch(e){
-    log("Phone detector could not be preloaded: "+e.message+". The quiz page will try again.", "warn");
-  }
-  detectorReady=true;
 }
 
 function startMonitoring(){
@@ -527,7 +614,7 @@ function startMonitoring(){
   faceapi.matchDimensions(overlay, displaySize);
 
   // Lower threshold = detects faces more easily (default 0.5 is too strict for tiny model)
-  const options=new faceapi.TinyFaceDetectorOptions({ inputSize:416, scoreThreshold:0.3 });
+  const options=new faceapi.TinyFaceDetectorOptions({ inputSize:(IS_MOBILE?224:416), scoreThreshold:0.3 });
   const MISS_LIMIT=4;              // consecutive empty frames before "no face" (~2s)
   const VIOLATION_COOLDOWN=10000;  // min ms between "face missing" violations
   let misses=0;
@@ -588,17 +675,13 @@ function startMonitoring(){
         }
 
         if(!isExamStarted){
-          const ready = faceInFrame && agree.checked && detectorReady;
-          startBtn.disabled=!ready;
-          startBtn.textContent = ready ? "▶ Start Examination"
-            : (faceInFrame && agree.checked && !detectorReady) ? "Preparing phone detector…"
-            : "Face Verification Required";
+          updateStartButton();
         }
       }
     }catch(e){
       console.error("Detection error:", e);
     }
-    setTimeout(loop, 500); // next run only after this one finished
+    setTimeout(loop, IS_MOBILE?700:500); // next run only after this one finished
   }
   loop();
 }
@@ -640,6 +723,7 @@ function triggerViolation(msg){
   if(isLocked) return;
   violationCount++;
   violationHistory.push({time:new Date().toLocaleTimeString(), msg});
+  try{ sessionStorage.setItem("examViolations", JSON.stringify(violationHistory)); }catch(e){}
   document.getElementById("violations").textContent=`VIOLATIONS: ${violationCount}`;
   document.getElementById("violations").className = violationCount>0 ? "badge bad" : "badge";
   examBarViolations.textContent=`${violationCount} / ${VIOLATION_LIMIT}`;
@@ -792,10 +876,26 @@ function startExam(){
   if(!faceInFrame) triggerViolation("Face not detected at start");
 
   log("Redirecting to quiz…", "info");
+  showStartLoader();
   setTimeout(()=>{
     window.location.href="quiz.html";
-  }, 1800);
+  }, 2200);
 }
+
+/* ---------- "Starting your exam" loader ---------- */
+function showStartLoader(){
+  const loader=document.getElementById("startLoader");
+  const msg=document.getElementById("loaderMsg");
+  loader.classList.add("show");
+  const steps=[[0,"Identity verified ✓"],[700,"Securing your session…"],[1400,"Opening the quiz…"]];
+  steps.forEach(([t,text])=>setTimeout(()=>{ msg.textContent=text; },t));
+  // warm up the quiz page while the loader is showing
+  const pf=document.createElement("link"); pf.rel="prefetch"; pf.href="quiz.html"; document.head.appendChild(pf);
+}
+// If the person comes back with the Back button, don't leave the loader on screen
+window.addEventListener("pageshow", e=>{
+  if(e.persisted) document.getElementById("startLoader").classList.remove("show");
+});
 
 function finishExam(){
   log("Exam session ended.", "ok");
