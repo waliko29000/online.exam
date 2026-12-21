@@ -332,7 +332,7 @@ body{-webkit-touch-callout:none;}
         <span id="multiFaceStatus" class="badge"><span class="led"></span>OCCUPANTS: 0</span>
         <span id="micStatus" class="badge"><span class="led"></span>MIC: OFF</span>
         <span id="activityStatus" class="badge on"><span class="led"></span>ACTIVE</span>
-        <span id="recStatus" class="badge rec"><span class="led"></span>RECORDING</span>
+        <span id="recStatus" class="badge rec" style="display:none;"><span class="led"></span>RECORDING</span>
       </div>
       <div class="meter-row">
         <span>Violations</span>
@@ -889,6 +889,7 @@ function startFaceLoop(){
             faceStatus.textContent="FACE: OK"; faceStatus.className="badge on";
             verifyBadge.className="verify-badge ok"; verifyBadgeText.textContent="Verified";
             scanWrap.className="scan-wrap verified";
+            document.getElementById("recStatus").style.display="flex";   // appears after the first verified scan and stays on
             faceMissingSince=null; faceViolationFired=false;
             if(detectorPending) lockQuizForCamera(detectorLock.title, detectorLock.msg);
             else if(!objBlocked()) unlockQuiz();
