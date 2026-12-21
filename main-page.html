@@ -42,7 +42,7 @@ body{
 @keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.4}}
 .top .sep{opacity:.55;font-weight:500}
 .top .time{font-family:'JetBrains Mono',monospace;font-weight:500;color:#cfe3fb;letter-spacing:.02em}
-.top .net{font-family:'JetBrains Mono',monospace;font-weight:500;color:#cfe3fb;letter-spacing:.02em}
+.top .net{font-family:'JetBrains Mono',monospace;font-weight:500;color:#cfe3fb;letter-spacing:.02em;margin:0 auto}
 
 .intro{max-width:480px;width:100%;margin:0 auto;padding:14px max(18px,env(safe-area-inset-right)) 50px max(18px,env(safe-area-inset-left));color:#fff}
 .intro h1{font-family:var(--head);font-weight:700;font-size:clamp(1.4rem,5.5vw,1.8rem);line-height:1.12;letter-spacing:-.02em}
@@ -71,6 +71,18 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
 .agreement input{margin-top:2px;accent-color:var(--amber);width:20px;height:20px;flex-shrink:0}
 .agreement label{font-size:.86rem;line-height:1.5;color:var(--ink);font-weight:400;margin:0}
 .agreement label b{color:var(--amber)}
+
+.agreement .req{color:var(--err);font-weight:700}
+.agreement.bad{border-color:var(--err);background:rgba(211,49,63,.07);animation:shake .35s}
+.agree-err{display:none;margin:0 0 4px;font-size:.84rem;color:var(--err);font-weight:600}
+.agree-err.show{display:block}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+/* Privacy + phone notes */
+.privacy{background:var(--panel-2);border:1px solid var(--line);border-left:4px solid var(--verify);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.privacy p{font-size:.84rem;color:var(--ink);line-height:1.5}
+.privacy p+p{margin-top:8px}
+.privacy b{color:var(--brand)}
 
 .btn{
   width:100%;min-height:48px;border:0;border-radius:999px;background:var(--brand);color:#fff;
@@ -126,7 +138,7 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
 <body>
 
 <div class="top">
-  <span class="dot"></span><span>SECURE EXAM</span><span class="sep">·</span><span class="time" id="clock">--:--:--</span><span class="sep">·</span><span class="net" id="net">ONLINE</span>
+  <span class="dot"></span><span>SECURE EXAM</span><span class="net" id="net">STATUS: ONLINE</span><span class="time" id="clock">--:--:--</span>
 </div>
 
 <div class="intro">
@@ -137,7 +149,7 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
 <main class="sheet">
   <div class="panel">
     <h2>Exam rules</h2>
-    <p class="sub">Read these carefully. Your identity will be verified with the camera on the next page.</p>
+    <p class="sub">Read these carefully. Your identity will be verified with your camera and microphone on the next page.</p>
 
     <div class="rules">
       <div class="rule">
@@ -146,7 +158,7 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
       </div>
       <div class="rule">
         <span class="icon">🚫</span>
-        <div><h4>No Devices</h4><p>Phones, tablets, and external aids are strictly forbidden during the session.</p></div>
+        <div><h4>One Device Only</h4><p>Use only the device you are taking the exam on. No second phone, tablet, notes, or other aids.</p></div>
       </div>
       <div class="rule">
         <span class="icon">🪟</span>
@@ -154,16 +166,22 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
       </div>
       <div class="rule">
         <span class="icon">🧍</span>
-        <div><h4>Solo Environment</h4><p>No other person may be visible or audible in your surroundings.</p></div>
+        <div><h4>Solo Environment</h4><p>No other person may be visible or audible. Your microphone listens for background noise and voices.</p></div>
       </div>
     </div>
 
-    <div class="agreement">
-      <input type="checkbox" id="agree">
-      <label for="agree"><b>I confirm I am alone,</b> my device meets the requirements above, and I understand that violations are logged and may result in disqualification.</label>
+    <div class="privacy">
+      <p><b>🔒 Camera &amp; microphone privacy.</b> Your camera and microphone are used only to verify your identity and monitor this exam session.</p>
+      <p><b>📱 Taking the exam on a phone?</b> That's allowed, but some monitoring features may be limited or unavailable on phones, especially iPhone and Safari. For the most reliable experience, use a laptop or desktop with Chrome.</p>
     </div>
 
-    <button class="btn" id="startBtn" type="button" onclick="startExam()" disabled>Start Examination</button>
+    <div class="agreement" id="agreement">
+      <input type="checkbox" id="agree" aria-required="true">
+      <label for="agree"><b>I confirm I am alone,</b> my device meets the requirements above, and I understand that violations are logged and may result in disqualification.<span class="req" aria-hidden="true"> *</span></label>
+    </div>
+    <p class="agree-err" id="agreeErr" role="alert">Please tick this box to confirm before you start.</p>
+
+    <button class="btn" id="startBtn" type="button" onclick="startExam()">Start Examination</button>
     <p class="note" id="hint">When you press Start, your browser will ask to use the camera and microphone. Please tap Allow.</p>
   </div>
 </main>
@@ -207,7 +225,7 @@ setInterval(tickClock,1000);
 
 function updateNet(){
   const online=navigator.onLine;
-  netEl.textContent=online?"ONLINE":"OFFLINE";
+  netEl.textContent=online?"STATUS: ONLINE":"STATUS: OFFLINE";
   netEl.style.color=online?"#cfe3fb":"#ffb0b6";
 }
 window.addEventListener("online",updateNet);
@@ -228,7 +246,18 @@ window.addEventListener("load", async ()=>{
 });
 
 /* ---------- Start button ---------- */
-agree.addEventListener("change",()=>{ startBtn.disabled=!agree.checked; });
+const agreementEl=document.getElementById("agreement");
+const agreeErr=document.getElementById("agreeErr");
+function showAgreeError(){
+  agreementEl.classList.remove("bad"); void agreementEl.offsetWidth;   // restart the shake
+  agreementEl.classList.add("bad");
+  agreeErr.classList.add("show");
+  agreementEl.scrollIntoView({behavior:"smooth", block:"center"});
+  agree.focus({preventScroll:true});
+}
+agree.addEventListener("change",()=>{
+  if(agree.checked){ agreementEl.classList.remove("bad"); agreeErr.classList.remove("show"); }
+});
 
 // Ask for camera + mic once, then stop right away so the quiz page can start the camera by itself.
 // If it is blocked, we still continue: the quiz page shows its own "enable camera" prompt.
@@ -248,7 +277,8 @@ async function warmUpPermission(){
 
 let starting=false;
 async function startExam(){
-  if(starting || !agree.checked) return;
+  if(starting) return;
+  if(!agree.checked){ showAgreeError(); return; }
   starting=true;
   startBtn.disabled=true;
   startBtn.textContent="Requesting camera access…";
@@ -280,7 +310,7 @@ window.addEventListener("pageshow", e=>{
     document.getElementById("startLoader").classList.remove("show");
     starting=false;
     startBtn.textContent="Start Examination";
-    startBtn.disabled=!agree.checked;
+    startBtn.disabled=false;
   }
 });
 </script>
