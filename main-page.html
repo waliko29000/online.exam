@@ -85,7 +85,16 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
 .note.warn{color:var(--err)}
 
 @media(min-width:700px){
-  .sheet{flex:none;border-radius:22px;margin:-30px auto 40px;max-width:480px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .top,.intro{max-width:900px}
+  .intro{padding-bottom:56px}
+  .intro h1{font-size:2.1rem}
+  .sheet{flex:none;border-radius:22px;margin:-30px auto 40px;max-width:900px;width:calc(100% - 48px);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .panel{max-width:none;padding:32px 40px 36px}
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .rule{padding:16px 18px}
+  .rule h4{font-size:1rem}
+  .rule p{font-size:.88rem}
+  .btn{max-width:380px;display:block;margin:16px auto 0}
 }
 
 /* ===== Loader (same as the login page) ===== */
