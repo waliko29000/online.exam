@@ -38,7 +38,8 @@ body{
   display:flex;align-items:center;gap:8px;white-space:nowrap;
   color:#fff;font-weight:700;font-size:.78rem;letter-spacing:.06em;
 }
-.top .dot{width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.9);animation:pulse-dot 1.8s infinite;flex-shrink:0}
+.top .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 10px rgba(34,197,94,.9);animation:pulse-dot 1.8s infinite;flex-shrink:0}
+.top.offline .dot{background:#ef4444;box-shadow:0 0 10px rgba(239,68,68,.9)}
 @keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.4}}
 .top .sep{opacity:.55;font-weight:500}
 .top .time{font-family:'JetBrains Mono',monospace;font-weight:500;color:#cfe3fb;letter-spacing:.02em}
@@ -156,7 +157,7 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
       </div>
       <div class="rule">
         <span class="icon">🪟</span>
-        <div><h4>Single Window</h4><p>Switching tabs, apps, or exiting fullscreen flags your account automatically.</p></div>
+        <div><h4>Single Window</h4><p>Switching tabs or apps flags your account automatically.</p></div>
       </div>
       <div class="rule">
         <span class="icon">🧍</span>
@@ -219,6 +220,7 @@ function updateNet(){
   const online=navigator.onLine;
   netEl.textContent=online?"STATUS: ONLINE":"STATUS: OFFLINE";
   netEl.style.color=online?"#cfe3fb":"#ffb0b6";
+  document.querySelector(".top").classList.toggle("offline", !online);
 }
 window.addEventListener("online",updateNet);
 window.addEventListener("offline",updateNet);
