@@ -145,6 +145,8 @@ canvas{position:absolute;top:0;left:0;pointer-events:none;transform:scaleX(-1);}
 .badge.on .led{background:var(--verify);}
 .badge.bad{color:var(--warn);border-color:rgba(211,49,63,.35);}
 .badge.bad .led{background:var(--warn);}
+.badge.rec{color:var(--warn);border-color:rgba(211,49,63,.35);}
+.badge.rec .led{background:var(--warn);box-shadow:0 0 6px var(--warn);animation:pulse-dot 1.8s infinite;}
 
 .meter-row{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:11px;color:var(--muted);}
 .meter-track{flex:1;height:6px;background:var(--panel-2);border-radius:4px;overflow:hidden;border:1px solid var(--border);}
@@ -330,7 +332,7 @@ body{-webkit-touch-callout:none;}
         <span id="multiFaceStatus" class="badge"><span class="led"></span>OCCUPANTS: 0</span>
         <span id="micStatus" class="badge"><span class="led"></span>MIC: OFF</span>
         <span id="activityStatus" class="badge on"><span class="led"></span>ACTIVE</span>
-        <span id="fsStatus" class="badge"><span class="led"></span>FS: OFF</span>
+        <span id="recStatus" class="badge rec"><span class="led"></span>RECORDING</span>
       </div>
       <div class="meter-row">
         <span>Violations</span>
@@ -469,7 +471,7 @@ function goNext(){
     maxReached=Math.max(maxReached, current);
     renderQuestion();
   } else {
-    submitQuiz();
+    finishQuiz();
   }
 }
 renderQuestion();
@@ -484,7 +486,7 @@ function startQuizTimer(){
     quizSeconds--;
     quizTimerEl.textContent=formatTime(quizSeconds);
     if(quizSeconds<=60) quizTimerEl.classList.add("low");
-    if(quizSeconds<=0){ clearInterval(quizInterval); quizInterval=null; log("Time expired — auto-submitting.", "info"); submitQuiz(); }
+    if(quizSeconds<=0){ clearInterval(quizInterval); quizInterval=null; log("Time expired — auto-submitting.", "info"); finishQuiz(); }
   },1000);
 }
 function pauseQuizTimer(){
@@ -513,6 +515,15 @@ function submitQuiz(){
   document.getElementById("quizPanel").style.display="none";
   document.getElementById("resultPanel").style.display="block";
   log(`Quiz submitted. Score: ${score}/${TOTAL_QUESTIONS}`, "ok");
+}
+
+// Normal finish (last question submitted or time ran out): stop monitoring, then go to the success page
+function finishQuiz(){
+  if(isLocked) return;
+  isLocked=true;                       // stops the face/device loops and violation checks
+  submitQuiz();
+  try{ if(video.srcObject) video.srcObject.getTracks().forEach(t=>t.stop()); }catch(e){}
+  window.location.replace("submitted.html");
 }
 
 /* ============ Logging ============ */
@@ -628,14 +639,6 @@ window.addEventListener("blur", ()=>{
   if(!isLocked && !document.hidden){
     triggerViolation("Window lost focus", "🛑 Focus lost");
   }
-});
-
-/* ============ Fullscreen tracking (informational, non-blocking) ============ */
-document.addEventListener("fullscreenchange", ()=>{
-  const isFs=!!document.fullscreenElement;
-  const fsStatus=document.getElementById("fsStatus");
-  fsStatus.textContent = isFs ? "FS: ON" : "FS: OFF";
-  fsStatus.className = isFs ? "badge on" : "badge bad";
 });
 
 /* ============ Camera + face monitoring ============ */
