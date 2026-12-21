@@ -1,0 +1,19 @@
+/* ===== Match the exam rules page ===== */
+:root{ --brand:#0d47a1; --brand-hover:#1565c0; }
+
+/* dark blue page and header */
+body{ background:var(--brand); }
+.topbar{ background:transparent; border-color:transparent; color:#cfe3fb; }
+.topbar .brand, .topbar .meta span b{ color:#fff; }
+.topbar .dot{ background:#22c55e; box-shadow:0 0 10px rgba(34,197,94,.9); }
+
+/* dark blue headings */
+.quiz-head h2, .cam-panel h4, .log-panel h4{ color:var(--brand); }
+
+/* pill buttons */
+button{ border-radius:999px; }
+button:not(.btn-ghost):not(:disabled){ background:var(--brand); }
+button:not(.btn-ghost):not(:disabled):hover{ background:var(--brand-hover); }
+
+/* current question */
+.q-dot.current{ background:var(--brand); border-color:var(--brand); }
