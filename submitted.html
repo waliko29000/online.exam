@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Exam Submitted</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#f4f8fd;
+  --panel:#ffffff;
+  --panel-2:#eef4fc;
+  --border:#d7e3f4;
+  --text:#0f2547;
+  --muted:#5c7196;
+  --verify:#1976d2;
+  --ok:#1e9e5a;
+  --ok-dim:rgba(30,158,90,.12);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+html{-webkit-text-size-adjust:100%;}
+body{
+  background:
+    radial-gradient(1100px 600px at 15% -10%, #e4eefb 0%, transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, #eaf2fc 0%, transparent 55%),
+    var(--ink);
+  color:var(--text);
+  font-family:'Inter',sans-serif;
+  min-height:100vh;min-height:100dvh;
+  padding-left:max(16px,env(safe-area-inset-left));
+  padding-right:max(16px,env(safe-area-inset-right));
+  padding-top:max(22px,env(safe-area-inset-top));
+  padding-bottom:max(30px,env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;
+}
+.mono{font-family:'JetBrains Mono',monospace;}
+
+.topbar{
+  width:100%;max-width:980px;margin:0 auto 18px;
+  display:flex;align-items:center;padding:10px 16px;background:var(--panel);border:1px solid var(--border);
+  border-radius:10px;font-size:12px;color:var(--muted);
+}
+.topbar .brand{display:flex;align-items:center;gap:8px;color:var(--text);font-weight:600;letter-spacing:.02em;}
+.topbar .dot{width:7px;height:7px;border-radius:50%;background:var(--verify);box-shadow:0 0 8px var(--verify);animation:pulse-dot 1.8s infinite;}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.35}}
+
+.stage{flex:1;display:flex;align-items:center;justify-content:center;padding:10px 0 30px;}
+.card{
+  width:100%;max-width:460px;text-align:center;background:var(--panel);border:1px solid var(--border);
+  border-radius:20px;padding:42px 28px 34px;box-shadow:0 20px 60px rgba(15,37,71,.10);
+}
+
+/* Green circle + tick */
+.tick{width:104px;height:104px;margin:0 auto 24px;display:block;}
+.tick .bg{fill:var(--ok-dim);opacity:0;animation:fadeIn .4s ease-out .05s forwards;}
+.tick .ring{
+  fill:none;stroke:var(--ok);stroke-width:5;stroke-linecap:round;
+  stroke-dasharray:289;stroke-dashoffset:289;transform:rotate(-90deg);transform-origin:50% 50%;
+  animation:draw .7s ease-out .15s forwards;
+}
+.tick .check{
+  fill:none;stroke:var(--ok);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;
+  stroke-dasharray:60;stroke-dashoffset:60;
+  animation:draw .45s ease-out .8s forwards;
+}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fadeIn{to{opacity:1}}
+
+h1{margin:0 0 10px;font-size:clamp(24px,5vw,30px);font-family:'Space Grotesk',sans-serif;letter-spacing:-.01em;}
+.lead{margin:0 0 6px;font-size:15px;color:var(--text);line-height:1.6;}
+.sub{margin:0 0 24px;font-size:14px;color:var(--muted);line-height:1.6;}
+.close-note{
+  display:inline-flex;align-items:center;gap:8px;background:var(--ok-dim);color:var(--ok);
+  font-weight:600;font-size:13.5px;padding:11px 18px;border-radius:12px;
+}
+.meta{margin-top:22px;font-size:11.5px;color:var(--muted);}
+.meta b{color:var(--text);font-weight:500;}
+
+@media(max-width:480px){
+  .card{padding:34px 20px 28px;}
+  .tick{width:92px;height:92px;}
+}
+@media(prefers-reduced-motion:reduce){
+  .tick .bg,.tick .ring,.tick .check{animation-duration:.01s;animation-delay:0s;}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand"><span class="dot"></span> SECURE EXAM SYSTEM</div>
+</div>
+
+<div class="stage">
+  <div class="card">
+    <svg class="tick" viewBox="0 0 104 104" aria-hidden="true">
+      <circle class="bg" cx="52" cy="52" r="46"/>
+      <circle class="ring" cx="52" cy="52" r="46"/>
+      <path class="check" d="M32 54 L46 68 L73 38"/>
+    </svg>
+
+    <h1>Submitted successfully</h1>
+    <p class="lead">Well done, your exam has been received.</p>
+    <p class="sub">Your answers are safely recorded and your session is complete. There's nothing more you need to do.</p>
+
+    <div class="close-note">✓ You can now close this tab or window</div>
+
+    <div class="meta mono" id="meta" style="display:none;">Candidate <b id="reg">—</b> · Session <b id="sid">—</b></div>
+  </div>
+</div>
+
+<script>
+// Show who submitted (if known)
+try{
+  const u=JSON.parse(sessionStorage.getItem("examUser")||"null");
+  const sid=sessionStorage.getItem("examSessionId");
+  if((u && u.reg) || sid){
+    document.getElementById("reg").textContent=(u && u.reg) ? u.reg : "—";
+    document.getElementById("sid").textContent=sid || "—";
+    document.getElementById("meta").style.display="block";
+  }
+}catch(e){}
+</script>
+</body>
+</html>
