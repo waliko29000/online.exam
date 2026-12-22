@@ -134,6 +134,17 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
 .id-line{flex-direction:column;gap:4px;margin-top:0;padding:10px 14px;background:rgba(255,255,255,.12);border-radius:12px;font-family:var(--body);font-size:.84rem}
 .id-line span{display:flex;justify-content:space-between;gap:12px}
 .id-line b{font-weight:600;overflow-wrap:anywhere;text-align:right}
+
+/* ===== Help notice + Help Center ===== */
+.help-note{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding:10px 14px;border-left:4px solid var(--verify);background:var(--panel-2);border-radius:8px;font-size:.84rem}
+.help-note p{flex:1}
+.help-open{flex-shrink:0;min-height:40px;padding:0 14px;border:1px solid var(--brand);border-radius:999px;background:#fff;color:var(--brand);font:inherit;font-weight:700;cursor:pointer}
+#helpCenter{margin:auto;width:calc(100% - 32px);max-width:420px;max-height:85vh;overflow-y:auto;border:0;border-radius:18px;padding:22px 20px;color:var(--ink)}
+#helpCenter::backdrop{background:rgba(15,37,71,.6)}
+#helpCenter details{border-bottom:1px solid var(--line);padding:10px 0;font-size:.88rem}
+#helpCenter summary{font-weight:600;cursor:pointer}
+#helpCenter details p{margin-top:6px;color:var(--muted)}
+#helpCenter .contact{margin:14px 0 6px;font-size:.88rem}
 </style>
 </head>
 <body>
@@ -150,6 +161,11 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
   <div class="panel">
     <h2>Welcome! A few simple rules</h2>
     <p class="sub">Take a moment to read them. Next, we’ll check it’s you using your camera and microphone.</p>
+
+    <div class="help-note">
+      <p><b>Having trouble?</b> Sort it out before you start your exam.</p>
+      <button class="help-open" type="button" onclick="document.getElementById('helpCenter').showModal()">Help Center</button>
+    </div>
 
     <div class="rules">
       <div class="rule">
@@ -183,6 +199,16 @@ h2{font-family:var(--head);font-weight:700;font-size:1.2rem;color:var(--brand);l
     <p class="note" id="hint">When you press Start, your browser will ask to use the camera and microphone. Please tap Allow.</p>
   </div>
 </main>
+
+<dialog id="helpCenter" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">Help Center</h2>
+  <details><summary>My camera or microphone is blocked</summary><p>Tap the lock icon beside the web address, allow Camera and Microphone, then reload the page.</p></details>
+  <details><summary>My face is not detected</summary><p>Face a light source, remove anything covering your face and keep the camera at eye level.</p></details>
+  <details><summary>The status shows offline</summary><p>Check your Wi-Fi or mobile data. Start only when the status shows online.</p></details>
+  <details><summary>Something went wrong during the exam</summary><p>Stay on the exam page and call your invigilator. Note your Session ID.</p></details>
+  <p class="contact">Still stuck? Contact your invigilator and give them Session ID <b class="sid">—</b>.</p>
+  <form method="dialog"><button class="btn">Close</button></form>
+</dialog>
 
 <div id="startLoader" role="status" aria-live="polite">
   <div class="loader-box">
