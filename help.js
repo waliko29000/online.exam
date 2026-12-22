@@ -1,11 +1,15 @@
 // Help Center: edit this file only. Add <div id="helpMount"></div> and this script to any page.
 (function(){
+const FORM_URL=""; // paste your Formspree link here to receive requests
 function saved(key){ try{ return JSON.parse(sessionStorage.getItem(key))||{}; }catch(e){ return {}; } }
 let sid="—";
 try{ sid=sessionStorage.getItem("examSessionId")||"—"; }catch(e){}
 
 const style=document.createElement("style");
-style.textContent=`/* ===== Help notice + Help Center ===== */
+style.textContent=`
+#helpPop{margin-top:10px;padding:12px;border-radius:10px;background:#e7f7ed;border:1px solid #22a355;color:#14663a;font-weight:700;text-align:center}
+#helpPop[hidden]{display:none}
+/* ===== Help notice + Help Center ===== */
 .help-note{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding:10px 14px;border-left:4px solid var(--verify,#1976d2);background:var(--panel-2,#eef4fc);border-radius:8px;font-size:.84rem}
 .help-note p{flex:1}
 .help-open{flex-shrink:0;min-height:40px;padding:0 14px;border:1px solid var(--brand,#0d47a1);border-radius:999px;background:#fff;color:var(--brand,#0d47a1);font:inherit;font-weight:700;cursor:pointer}
@@ -43,6 +47,7 @@ document.body.insertAdjacentHTML("beforeend",`
     <textarea id="helpMsg" rows="4" maxlength="1000" required placeholder="Tell us what is wrong"></textarea>
     <button class="btn" id="helpSend">Save problem</button>
     <p class="note" id="helpStatus" role="status"></p>
+    <div id="helpPop" role="status" hidden><span></span></div>
   </form>
   <form method="dialog"><button class="help-open" style="width:100%">Close</button></form>
 </dialog>
@@ -51,23 +56,36 @@ document.body.insertAdjacentHTML("beforeend",`
 document.querySelectorAll("#helpCenter .sid").forEach(el=>el.textContent=sid);
 
 /* ---------- Help Center: send a problem ---------- */
-function sendHelp(e){
+async function sendHelp(e){
   e.preventDefault();
-  const box=document.getElementById("helpMsg"), out=document.getElementById("helpStatus");
+  const box=document.getElementById("helpMsg"), btn=document.getElementById("helpSend"), out=document.getElementById("helpStatus");
   const message=box.value.trim();
   if(!message){ out.textContent="Write your problem first."; out.className="note warn"; return; }
+  const item={reg:saved("examUser").reg||"",session:sid,message,time:new Date().toISOString()};
+  btn.disabled=true; out.textContent="";
   try{
-    const list=JSON.parse(localStorage.getItem("examHelp")||"[]");
-    list.push({reg:saved("examUser").reg||"",session:sid,message,time:new Date().toISOString()});
-    localStorage.setItem("examHelp",JSON.stringify(list));
+    if(FORM_URL){
+      const res=await fetch(FORM_URL,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(item)});
+      if(!res.ok) throw new Error();
+    }else{
+      const list=JSON.parse(localStorage.getItem("examHelp")||"[]");
+      list.push(item);
+      localStorage.setItem("examHelp",JSON.stringify(list));
+    }
     box.value="";
-    out.textContent="";
-    alert("Your problem has been saved.");
+    showPop(FORM_URL?"Your request has been received.":"Your request has been saved.");
   }catch(err){
-    out.textContent="Could not save. Tell your invigilator directly.";
+    out.textContent="Not sent. Try again or call your invigilator.";
     out.className="note warn";
   }
+  btn.disabled=false;
 }
-
+function showPop(text){
+  const pop=document.getElementById("helpPop");
+  pop.querySelector("span").textContent="✓ "+text;
+  pop.hidden=false;
+  clearTimeout(pop.timer);
+  pop.timer=setTimeout(()=>{ pop.hidden=true; },4000);
+}
 window.sendHelp=sendHelp;
 })();
